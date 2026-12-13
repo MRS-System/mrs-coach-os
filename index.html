@@ -906,7 +906,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=90';
+var MRS_COACH_V = 'v=91';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -5133,7 +5133,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=90';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=91';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -5455,7 +5455,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=90',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=91',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -8439,7 +8439,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=90';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=91';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
@@ -8596,7 +8596,7 @@ async function challengeLink(clientId) {
 // The card's content + drawing below are copied WORD FOR WORD from the client app
 // (portal.html); e2e-challengecard checks both draw the identical image.
 var CARD_NEXT = 'KNOW YOUR NUMBERS. CHANGE YOUR LIFE.';
-var CARD_CTA = 'Next challenge starts Sun Jan 3';
+var CARD_CTA = 'Next challenge starts Sun Jan 10';
 var CARD_FIELDS = {
   pushups: { big: function (d) { return '+' + d + ' PUSH-UPS'; }, row: 'Push-ups', unit: '' },
   plank:   { big: function (d) { return '+' + d + ' SEC PLANK'; }, row: 'Plank', unit: ' sec' },
