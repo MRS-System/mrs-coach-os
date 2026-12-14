@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MRS™ Coach OS — Built For The Moment™</title>
+<title>Metabolic Rebuild System™ Coach OS</title>
+<meta name="apple-mobile-web-app-title" content="MRS Coach">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Barlow+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
@@ -245,7 +246,7 @@ input::placeholder,textarea::placeholder{color:var(--dim)}
 <!-- KEY SCREEN -->
 <div id="keyScreen">
   <div class="key-card">
-    <div style="font-family:Bebas Neue,sans-serif;font-size:42px;letter-spacing:.06em;color:var(--gold);line-height:1;margin-bottom:4px">MRS™</div>
+    <div style="font-family:Bebas Neue,sans-serif;font-size:42px;letter-spacing:.06em;color:var(--gold);line-height:1;margin-bottom:4px;font-size:28px">Metabolic Rebuild System™</div>
     <div style="font-family:Barlow Condensed,sans-serif;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:1.25rem">Built For The Moment™ · Coach OS</div>
     <div style="font-size:24px;margin-bottom:.6rem">🔑</div>
     <div style="font-family:Barlow Condensed,sans-serif;font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:8px">Coaching API Key</div>
@@ -273,7 +274,7 @@ input::placeholder,textarea::placeholder{color:var(--dim)}
   <!-- SIDEBAR -->
   <div class="sidebar" id="sidebar">
     <div class="sidebar-brand">
-      <div class="brand-logo">MRS™</div>
+      <div class="brand-logo" style="font-size:20px;line-height:1.05">Metabolic Rebuild<br>System™</div>
       <div class="brand-sub">Coach OS</div>
     </div>
     <nav class="sidebar-nav">
@@ -324,7 +325,7 @@ input::placeholder,textarea::placeholder{color:var(--dim)}
   <!-- MAIN -->
   <div class="main">
     <div class="topbar">
-      <div class="page-title" id="pageTitle">MRS™ <em>Dashboard</em></div>
+      <div class="page-title" id="pageTitle"><em>Dashboard</em></div>
       <div class="topbar-actions">
         <button class="btn gold" onclick="nav('new-client')">+ New Client</button>
       </div>
@@ -906,7 +907,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=91';
+var MRS_COACH_V = 'v=92';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -953,7 +954,7 @@ function showUpdateBanner(latest) {
   bar.id = 'mrsUpdateBar';
   bar.setAttribute('role', 'status');
   bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 10px) max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));background:var(--black-3);border-bottom:1px solid var(--gold);color:var(--white);font-size:13px;font-family:inherit';
-  bar.innerHTML = '<span>A new version of MRS is ready.</span><button type="button" id="mrsUpdateBtn" style=' + JSON.stringify('background:var(--gold);color:#080806;border:0;border-radius:8px;padding:8px 16px;font-weight:700;font-size:13px;letter-spacing:.04em;cursor:pointer;flex-shrink:0') + '>Update</button>';
+  bar.innerHTML = '<span>A new version of the app is ready.</span><button type="button" id="mrsUpdateBtn" style=' + JSON.stringify('background:var(--gold);color:#080806;border:0;border-radius:8px;padding:8px 16px;font-weight:700;font-size:13px;letter-spacing:.04em;cursor:pointer;flex-shrink:0') + '>Update</button>';
   bar.querySelector('button').addEventListener('click', function () { applyUpdate(latest); });
   document.body.appendChild(bar);
 }
@@ -1071,11 +1072,11 @@ function saveNRKeyOnly() {
 // NAVIGATION
 // ══════════════════════════════════════════════════════════════════
 const pageTitles = {
-  'dashboard': 'MRS™ <em>Dashboard</em>',
-  'clients': 'MRS™ <em>Clients</em>',
-  'profile': 'MRS™ <em>Client</em>',
-  'new-client': 'MRS™ <em>New Client</em>',
-  'weekly-upload': 'MRS™ <em>Client Weeks</em>',
+  'dashboard': '<em>Dashboard</em>',
+  'clients': '<em>Clients</em>',
+  'profile': '<em>Client</em>',
+  'new-client': '<em>New Client</em>',
+  'weekly-upload': '<em>Client Weeks</em>',
 };
 
 // ══════════════════════════════════════════════════════════════════
@@ -1673,7 +1674,7 @@ function nav(page, data) {
   if (screen) screen.classList.add('active');
   const navEl = document.getElementById('nav-' + page);
   if (navEl) navEl.classList.add('active');
-  document.getElementById('pageTitle').innerHTML = pageTitles[page] || 'MRS™';
+  document.getElementById('pageTitle').innerHTML = pageTitles[page] || 'Coach OS';
   window.scrollTo({top:0,behavior:'smooth'});
 
   if (page === 'dashboard') renderDashboard();
@@ -4828,7 +4829,7 @@ async function buildBlock1() {
   const wks = c.freq === '2x/week' ? [1,2,3,4] : [1,2,3,4];
   document.getElementById('genWeekPills').innerHTML = wks.map(w => `<div class="gen-week-pill" id="gwp${w}">Week ${w}</div>`).join('') + ['5','6','7','8'].map(w => `<div class="gen-week-pill" id="gwp${w}" style="opacity:.3">Week ${w}</div>`).join('');
 
-  const header = `# BUILT FOR THE MOMENT™ — MRS™\n## ${c.name} · ${c.avatar} · ${c.freq} · ${c.level} · ${c.goal}\n\n*${avIntro(c.avatar, c.name)}*\n\n---\n## CORRECTIVE WARM-UP\n${(c.flags||[]).length === 0 ? 'General prep: foam roll + dynamic mobility — 8 min before every session.' : warmupTxt(c.flags)}\n\n---\n# WEEKS 1–4 — FOUNDATION\n`;
+  const header = `# BUILT FOR THE MOMENT™ — METABOLIC REBUILD SYSTEM™\n## ${c.name} · ${c.avatar} · ${c.freq} · ${c.level} · ${c.goal}\n\n*${avIntro(c.avatar, c.name)}*\n\n---\n## CORRECTIVE WARM-UP\n${(c.flags||[]).length === 0 ? 'General prep: foam roll + dynamic mobility — 8 min before every session.' : warmupTxt(c.flags)}\n\n---\n# WEEKS 1–4 — FOUNDATION\n`;
   document.getElementById('genText').innerHTML = rmd(header);
   genT1 = header;
 
@@ -5088,11 +5089,11 @@ function printProg() {
     '@page{size:letter;margin:.5in .6in}'
   ].join('');
   const gf = 'https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap';
-  const html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>MRS\u2122 \u2014 ' + (c?.name||'Program') + '</title>'
+  const html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Metabolic Rebuild System\u2122 \u2014 ' + (c?.name||'Program') + '</title>'
     + '<link href="' + gf + '" rel="stylesheet">'
     + '<style>' + css + '</style></head><body>'
     + rmdPrint(full)
-    + '<footer>Built For The Moment\u2122 \u00b7 MRS\u2122 \u00b7 Justin Holmes \u00b7 Coach Use Only</footer>'
+    + '<footer>Built For The Moment\u2122 \u00b7 Metabolic Rebuild System\u2122 \u00b7 Justin Holmes \u00b7 Coach Use Only</footer>'
     + '<script>document.fonts.ready.then(function(){window.print();});<\/script>'
     + '</body></html>';
   const win = window.open('','_blank');
@@ -5109,7 +5110,7 @@ function viewSavedProgram(progId, clientId) {
 
   const full = p.block1 + (p.block2 ? '\n\n---\n\n' + p.block2 : '');
   const viewCSS = `*{box-sizing:border-box;margin:0;padding:0}body{font-family:Barlow,sans-serif;max-width:780px;margin:0 auto;padding:32px 28px;font-size:12.5px;line-height:1.75;color:#1a1a1a;background:#fff}h1{font-family:Bebas Neue,sans-serif;font-size:26px;letter-spacing:.05em;border-bottom:2px solid #0f0f0c;padding-bottom:6px;margin:24px 0 8px;color:#0f0f0c}h2{font-family:Bebas Neue,sans-serif;font-size:19px;letter-spacing:.04em;margin:20px 0 6px;color:#0f0f0c;border-left:3px solid #c9a227;padding-left:10px}h3{font-family:Barlow Condensed,sans-serif;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#c9a227;margin:14px 0 4px}strong{font-weight:700}em{font-style:italic;color:#666}hr{border:none;border-top:1px solid #e8e5db;margin:16px 0}.session-block{page-break-inside:avoid;break-inside:avoid;margin-bottom:12px;padding:10px 12px;border:1px solid #f0ede4;border-radius:6px;background:#fdfcfa}.footer{margin-top:32px;padding-top:10px;border-top:1px solid #e8e5db;font-size:9px;color:#aaa;text-align:center;font-family:Barlow Condensed,sans-serif;letter-spacing:.1em;text-transform:uppercase}.print-btn{position:fixed;top:1rem;right:1rem;padding:.5rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:16px;letter-spacing:.08em;cursor:pointer}@media print{.print-btn{display:none}.session-block{page-break-inside:avoid}}@page{size:letter;margin:.5in .6in}`;
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>MRS™ — ${c.name}</title><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet"><style>${viewCSS}</style></head><body><button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">Print / PDF</button>${rmdPrint(full)}<div class="footer">Generated ${new Date(p.date).toLocaleDateString()} · Built For The Moment™ · MRS™ · Justin Holmes</div><script>document.fonts.ready.then(()=>{});<\/script></body></html>`;
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Metabolic Rebuild System™ — ${c.name}</title><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet"><style>${viewCSS}</style></head><body><button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">Print / PDF</button>${rmdPrint(full)}<div class="footer">Generated ${new Date(p.date).toLocaleDateString()} · Built For The Moment™ · Metabolic Rebuild System™ · Justin Holmes</div><script>document.fonts.ready.then(()=>{});<\/script></body></html>`;
   const win = window.open('','_blank');
   if (win) { win.document.write(html); win.document.close(); }
 }
@@ -5133,7 +5134,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=91';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=92';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -5370,10 +5371,10 @@ function exportClient(clientId) {
       var pid = (link.match(/[?&]p=([^&]+)/) || [])[1];
       if (pid) { var _dbx = db(); var _cx = (_dbx.clients||[]).find(function(x){ return x.id===c.id; }); if (_cx) { _cx.portalBlobId = pid; saveDb(_dbx); } }
     } catch(e) {}
-    var emailSubject = 'Your MRS Portal is Ready';
-    var emailBody = 'Hey ' + c.name + ',\n\nYour MRS portal is ready. Tap this link on your phone — it opens your portal and installs your program automatically:\n\n'
+    var emailSubject = 'Your Metabolic Rebuild System Portal is Ready';
+    var emailBody = 'Hey ' + c.name + ',\n\nYour Metabolic Rebuild System portal is ready. Tap this link on your phone — it opens your portal and installs your program automatically:\n\n'
       + link + '\n\nThen save it to your home screen. That is it — no codes to paste. Text me when you are set up!';
-    var smsBody = 'Hey ' + c.name + ' your MRS portal is ready. Tap to open and auto-install your program: ' + link + ' — then save it to your home screen. No code to paste!';
+    var smsBody = 'Hey ' + c.name + ' your Metabolic Rebuild System portal is ready. Tap to open and auto-install your program: ' + link + ' — then save it to your home screen. No code to paste!';
     var statusEl = document.getElementById('oneTapLinkStatus');
     if (statusEl) { statusEl.textContent = 'Secure link ready ✓ — Text or Email it below.'; statusEl.style.color = 'var(--green-br)'; }
     var emailEl = document.getElementById('shareEmailBtn');
@@ -5455,7 +5456,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=91',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=92',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -6403,7 +6404,7 @@ function importData() {
       try {
         const parsed = JSON.parse(ev.target.result);
         if (!parsed.clients || !Array.isArray(parsed.clients)) {
-          alert('Invalid backup file. Make sure you are using an MRS Coach OS backup.');
+          alert('Invalid backup file. Make sure you are using a Coach OS backup.');
           return;
         }
         const count = parsed.clients.length;
@@ -6424,7 +6425,7 @@ function importData() {
         renderDashboard();
         nav('dashboard');
       } catch(err) {
-        alert('Could not read file. Make sure it is a valid MRS backup JSON.');
+        alert('Could not read file. Make sure it is a valid Coach OS backup file.');
       }
     };
     reader.readAsText(file);
@@ -6729,7 +6730,7 @@ function printProgressReport(clientId) {
   // ── FULL HTML ──────────────────────────────────────────────────
   const html = '<!DOCTYPE html>'
     +'<html lang="en"><head><meta charset="UTF-8">'
-    +'<title>MRS\u2122 Progress Report \u2014 '+c.name+'</title>'
+    +'<title>Metabolic Rebuild System\u2122 Progress Report \u2014 '+c.name+'</title>'
     +'<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">'
     +'<style>'
     +'*{box-sizing:border-box;margin:0;padding:0}'
@@ -6764,7 +6765,7 @@ function printProgressReport(clientId) {
 
     // Header
     +'<div class="hero">'
-    +'<div><div class="brand">MRS<em>\u2122</em></div>'
+    +'<div><div class="brand">Metabolic Rebuild System<em>\u2122</em></div>'
     +'<div class="brand-sub">Metabolic Rebuild System\u2122 \u00b7 Built For The Moment\u2122</div></div>'
     +'<div class="client-block">'
     +'<div class="client-name">'+c.name+'</div>'
@@ -6876,7 +6877,7 @@ function printProgressReport(clientId) {
     // Quote
     +'<div class="quote">'
     +'<div class="quote-text">'+(avTaglines[c.avatar]||'Built For The Moment\u2122.')+'</div>'
-    +'<div class="quote-attr">\u2014 MRS\u2122 \u00b7 '+c.avatar+' \u00b7 Built For The Moment\u2122</div>'
+    +'<div class="quote-attr">\u2014 Metabolic Rebuild System\u2122 \u00b7 '+c.avatar+' \u00b7 Built For The Moment\u2122</div>'
     +'</div>'
 
     // Footer (Fix #6: QR + "Scan to open your Portal" caption removed \u2014 a
@@ -6886,7 +6887,7 @@ function printProgressReport(clientId) {
     +(function(){
       return '<div class="footer-bar">'
         +'<div>'
-        +'<div class="footer-brand"><em>MRS\u2122</em> \u00b7 Metabolic Rebuild System\u2122 \u00b7 Built For The Moment\u2122 \u00b7 Justin Holmes \u00b7 Coach Use Only</div>'
+        +'<div class="footer-brand"><em>Metabolic Rebuild System\u2122</em> \u00b7 Built For The Moment\u2122 \u00b7 Justin Holmes \u00b7 Coach Use Only</div>'
         +'<div class="footer-brand" style="margin-top:3px">Generated '+new Date().toLocaleDateString()+'</div>'
         +'</div>'
         +'</div>';
@@ -7198,7 +7199,7 @@ function printIntakeReport(clientId) {
   // ── FULL HTML (style block reused verbatim from printProgressReport) ──
   const html = '<!DOCTYPE html>'
     +'<html lang="en"><head><meta charset="UTF-8">'
-    +'<title>MRS™ Intake Assessment — '+c.name+'</title>'
+    +'<title>Metabolic Rebuild System™ Intake Assessment — '+c.name+'</title>'
     +'<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">'
     +'<style>'
     +'*{box-sizing:border-box;margin:0;padding:0}'
@@ -7231,7 +7232,7 @@ function printIntakeReport(clientId) {
 
     // Header
     +'<div class="hero">'
-    +'<div><div class="brand">MRS<em>™</em></div>'
+    +'<div><div class="brand">Metabolic Rebuild System<em>™</em></div>'
     +'<div class="brand-sub">Metabolic Rebuild System™ · Intake Assessment</div></div>'
     +'<div class="client-block">'
     +'<div class="client-name">'+c.name+'</div>'
@@ -7261,12 +7262,12 @@ function printIntakeReport(clientId) {
     // Quote
     +'<div class="quote">'
     +'<div class="quote-text">'+(intakeTaglines[c.avatar]||'Built For The Moment™.')+'</div>'
-    +'<div class="quote-attr">— MRS™ · '+c.avatar+' · Built For The Moment™</div>'
+    +'<div class="quote-attr">— Metabolic Rebuild System™ · '+c.avatar+' · Built For The Moment™</div>'
     +'</div>'
 
     // Footer
     +'<div class="footer-bar"><div>'
-    +'<div class="footer-brand"><em>MRS™</em> · Metabolic Rebuild System™ · Built For The Moment™ · Justin Holmes · Coach Use Only</div>'
+    +'<div class="footer-brand"><em>Metabolic Rebuild System™</em> · Built For The Moment™ · Justin Holmes · Coach Use Only</div>'
     +'<div class="footer-brand" style="margin-top:3px">Generated '+new Date().toLocaleDateString()+'</div>'
     +'</div></div>'
     +'<script>document.fonts.ready.then(()=>{});<\/script>'
@@ -7678,7 +7679,7 @@ function printCheckpointReport(clientId, cp) {
 
   const html = '<!DOCTYPE html>'
     + '<html lang="en"><head><meta charset="UTF-8">'
-    + '<title>MRS™ ' + CP_LABELS[cp] + ' — ' + c.name + '</title>'
+    + '<title>Metabolic Rebuild System™ ' + CP_LABELS[cp] + ' — ' + c.name + '</title>'
     + '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">'
     + '<style>'
     + '*{box-sizing:border-box;margin:0;padding:0}'
@@ -7710,7 +7711,7 @@ function printCheckpointReport(clientId, cp) {
     + '</style></head><body>'
     + '<button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">PRINT / PDF</button>'
     + '<div class="hero">'
-    + '<div><div class="brand">MRS<em>™</em></div>'
+    + '<div><div class="brand">Metabolic Rebuild System<em>™</em></div>'
     + '<div class="brand-sub">Metabolic Rebuild System™ · ' + CP_LABELS[cp] + '</div></div>'
     + '<div class="client-block">'
     + '<div class="client-name">' + c.name + '</div>'
@@ -7728,10 +7729,10 @@ function printCheckpointReport(clientId, cp) {
     + compSection
     + '<div class="quote">'
     + '<div class="quote-text">' + (taglines[c.avatar] || 'Built For The Moment™.') + '</div>'
-    + '<div class="quote-attr">— MRS™ · ' + c.avatar + ' · Built For The Moment™</div>'
+    + '<div class="quote-attr">— Metabolic Rebuild System™ · ' + c.avatar + ' · Built For The Moment™</div>'
     + '</div>'
     + '<div class="footer-bar"><div>'
-    + '<div class="footer-brand"><em>MRS™</em> · Metabolic Rebuild System™ · Built For The Moment™ · Justin Holmes</div>'
+    + '<div class="footer-brand"><em>Metabolic Rebuild System™</em> · Built For The Moment™ · Justin Holmes</div>'
     + '<div class="footer-brand" style="margin-top:3px">Generated ' + new Date().toLocaleDateString() + '</div>'
     + '</div></div>'
     + '<script>document.fonts.ready.then(()=>{});<\/script>'
@@ -7831,7 +7832,7 @@ function renderAnalytics() {
 
   el.innerHTML =
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">'
-    +'<div style="font-family:Bebas Neue,sans-serif;font-size:22px;letter-spacing:.05em;color:var(--white)">MRS™ System Analytics</div>'
+    +'<div style="font-family:Bebas Neue,sans-serif;font-size:22px;letter-spacing:.05em;color:var(--white)">System Analytics</div>'
     +'<div style="font-size:11px;color:var(--dim)">'+total+' clients · '+totalPrograms+' programs</div></div>'
 
     // Top stats
@@ -8376,7 +8377,7 @@ window.addEventListener('load', function(){ setTimeout(async function(){
 // counter (inside the protected renderProgram) reads the block's week.
 const CHALLENGE_COHORT = '28 Day Challenge';
 const CHALLENGE_DAYS = 28;
-pageTitles['challenge'] = 'MRS™ <em>28 Day Challenge</em>';
+pageTitles['challenge'] = '<em>28 Day Challenge</em>';
 
 function isChallengeClient(c) {
   return !!(c && c.clientType === 'cohort' && c.cohort === CHALLENGE_COHORT);
@@ -8439,7 +8440,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=91';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=92';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
@@ -9018,7 +9019,7 @@ function printChallengeReport(clientId) {
 
   var html = '<!DOCTYPE html>'
     + '<html lang="en"><head><meta charset="UTF-8">'
-    + '<title>MRS™ 28 Day Challenge — ' + esc(c.name) + '</title>'
+    + '<title>Metabolic Rebuild System™ 28 Day Challenge — ' + esc(c.name) + '</title>'
     + '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">'
     + '<style>'
     + '*{box-sizing:border-box;margin:0;padding:0}'
@@ -9050,7 +9051,7 @@ function printChallengeReport(clientId) {
     + '@media print{.print-btn{display:none}body{padding:24px 28px}}'
     + '</style></head><body>'
     + '<button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">PRINT / PDF</button>'
-    + '<div class="hero"><div><div class="brand">MRS<em>™</em></div>'
+    + '<div class="hero"><div><div class="brand">Metabolic Rebuild System<em>™</em></div>'
     + '<div class="brand-sub">28 Day Challenge · Your Results</div></div>'
     + '<div class="client-block"><div class="client-name">' + esc(c.name) + '</div>'
     + '<div class="client-meta">' + esc(c.avatar || '') + (b ? ' · ' + esc(b.name) : '') + '</div>'
@@ -9079,10 +9080,10 @@ function printChallengeReport(clientId) {
     + '</div>'
 
     // 3. What's next.
-    + '<div class="quote"><div class="quote-text">28 days proved you can lock back in. What\'s next: MRS™ REBUILD — starting with a full intake and your first 4-week block.</div>'
-    + '<div class="quote-attr">— MRS™ · Justin Holmes · Built For The Moment™</div></div>'
+    + '<div class="quote"><div class="quote-text">28 days proved you can lock back in. What\'s next: the full REBUILD — starting with a full intake and your first 4-week block.</div>'
+    + '<div class="quote-attr">— Metabolic Rebuild System™ · Justin Holmes · Built For The Moment™</div></div>'
     + '<div class="footer-bar"><div>'
-    + '<div class="footer-brand"><em>MRS™</em> · Metabolic Rebuild System™ · 28 Day Challenge · Justin Holmes</div>'
+    + '<div class="footer-brand"><em>Metabolic Rebuild System™</em> · 28 Day Challenge · Justin Holmes</div>'
     + '<div class="footer-brand" style="margin-top:3px">Generated ' + new Date().toLocaleDateString() + '</div>'
     + '</div></div>'
     + '</body></html>';
