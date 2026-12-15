@@ -905,7 +905,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=97';
+var MRS_COACH_V = 'v=98';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -5141,7 +5141,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=97';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=98';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -5552,7 +5552,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=97',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=98',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -6540,840 +6540,10 @@ function toast(msg) {
 }
 
 
-// ══════════════════════════════════════════════════════════════════
-// PROGRESS REPORT
-// ══════════════════════════════════════════════════════════════════
-function printProgressReport(clientId) {
-  const c = clientId ? (db().clients.find(x=>x.id===clientId)||getClient()) : getClient();
-  if (!c) return;
+// INTAKE ASSESSMENT REPORT — v=98: the same one-page layout as the Week 4/8
+// report, rendered as a baseline (printCheckpointReport(id, 'intake')).
+function printIntakeReport(clientId) { return printCheckpointReport(clientId, 'intake'); }
 
-  const m = c.measurements || {};
-  const em = {
-    intake: enrichRecord(m.intake),
-    week4:  enrichRecord(m.week4),
-    week8:  enrichRecord(m.week8),
-  };
-
-  const hasData = em.intake || em.week4 || em.week8;
-  const cw = c.weeklyData || [];
-  const compDetail = computeComplianceDetail(c);
-  const totalSess = compDetail ? compDetail.scheduled : 0;
-  const doneSess  = compDetail ? compDetail.done : 0;
-  const compliancePct = compDetail ? compDetail.pct : null;
-  const latest = em.week8 || em.week4;
-
-  function pct(from, to, lowerBetter) {
-    const a = parseFloat(from), b = parseFloat(to);
-    if (isNaN(a)||isNaN(b)||a===0) return null;
-    const p = ((b-a)/a*100);
-    const good = lowerBetter ? p<0 : p>0;
-    const substantial = Math.abs(p) >= 10;
-    return {text:(p>0?'+':'')+p.toFixed(1)+'%', good, raw:p, substantial};
-  }
-
-  // Push-up type progression flag
-  const intakePUType = em.intake?.putype || null;
-  const latestPUType = em.week8?.putype || em.week4?.putype || null;
-  const puTypeProgression = intakePUType === 'Knee' && latestPUType === 'Full';
-
-  const keyMetrics = [
-    {key:'weight', label:'Body Weight',      unit:'lbs', lowerBetter:false},
-    {key:'waist',  label:'Waist',            unit:'in',  lowerBetter:true },
-    {key:'hips',   label:'Hips',             unit:'in',  lowerBetter:false},
-    {key:'whr',    label:'Waist-Hip Ratio',  unit:'',    lowerBetter:true },
-    {key:'smm',    label:'Muscle Mass (SMM)',unit:'lbs', lowerBetter:false},
-    {key:'bodyfat',label:'Body Fat',         unit:'%',   lowerBetter:true },
-    {key:'rhr',    label:'Resting Heart Rate',unit:'BPM',lowerBetter:true },
-    {key:'bp',     label:'Blood Pressure',   unit:'',    lowerBetter:true },
-    {key:'kbdl',   label:'KB Deadlift',      unit:'reps',lowerBetter:false},
-    {key:'pushups',label:'Push-Ups',         unit:'reps',lowerBetter:false},
-    {key:'row',    label:'500m Row',         unit:'sec', lowerBetter:true },
-    {key:'plank',  label:'Plank Hold',       unit:'sec', lowerBetter:false},
-  ];
-
-  // Hero metric — biggest substantial improvement
-  let heroMetric = null, heroChange = null;
-  keyMetrics.forEach(f => {
-    if (em.intake?.[f.key] && latest?.[f.key]) {
-      const ch = pct(em.intake[f.key], latest[f.key], f.lowerBetter);
-      if (ch && ch.good && (!heroChange || Math.abs(ch.raw) > Math.abs(heroChange.raw))) {
-        heroMetric = f; heroChange = ch;
-      }
-    }
-  });
-
-  const avTaglines = {
-    Comeback:"You had it before. You proved it again.",
-    Workhorse:"The work had a direction. The results speak.",
-    'Built Different':"You're not just losing weight. You're building something.",
-    OG:"Strong. Capable. Still here.",
-    Builder:"The system worked. The numbers prove it.",
-    Apex:"That's what separating looks like on paper."
-  };
-
-  // ── METRIC TABLE ROWS ──────────────────────────────────────────
-  const metricRows = keyMetrics.map(f => {
-    const iv  = em.intake?.[f.key];
-    const w4v = em.week4?.[f.key];
-    const w8v = em.week8?.[f.key];
-    const lv  = w8v || w4v;
-    if (!iv && !w4v && !w8v) return '';
-    let changeCell = '<span style="color:#aaa">—</span>';
-    if (f.key === 'pushups') {
-      if (puTypeProgression) {
-        changeCell = '<span style="font-size:11px;font-weight:800;color:#c9a227">↑ KNEE → FULL</span>';
-      } else if (iv && lv) {
-        const ch = pct(iv, lv, f.lowerBetter);
-        if (ch) {
-          const col = ch.substantial && ch.good ? '#c9a227' : ch.good ? '#1a7a4a' : '#dc2626';
-          changeCell = '<span style="font-size:12px;font-weight:800;color:'+col+'">'+ch.text+'</span>';
-        }
-      }
-    } else if (iv && lv) {
-      const ch = pct(iv, lv, f.lowerBetter);
-      if (ch) {
-        const col = ch.substantial && ch.good ? '#c9a227' : ch.good ? '#1a7a4a' : '#dc2626';
-        changeCell = '<span style="font-size:12px;font-weight:800;color:'+col+'">'+ch.text+'</span>';
-      }
-    }
-    return '<tr style="border-bottom:1px solid #f0ede4">'
-      +'<td style="padding:.5rem .75rem;font-size:12px;color:#555;font-weight:500">'+f.label+(f.unit?' <span style="color:#aaa;font-size:10px">('+f.unit+')</span>':'')+'</td>'
-      +'<td style="padding:.5rem .75rem;text-align:center;font-size:13px;font-weight:700;color:#1a1a1a">'+(iv||'—')+'</td>'
-      +'<td style="padding:.5rem .75rem;text-align:center;font-size:13px;color:#555">'+(w4v||'—')+'</td>'
-      +'<td style="padding:.5rem .75rem;text-align:center;font-size:13px;font-weight:700;color:#1a1a1a">'+(w8v||'—')+'</td>'
-      +'<td style="padding:.5rem .75rem;text-align:center">'+changeCell+'</td>'
-      +'</tr>';
-  }).join('');
-
-  // ── WHR BAR CHART ──────────────────────────────────────────────
-  function whrBarSVG(label, val, color, maxVal) {
-    if (!val || isNaN(parseFloat(val))) {
-      return '<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">'
-        +'<div style="width:56px;font-size:10px;font-weight:700;color:#888;text-align:right;flex-shrink:0">'+label+'</div>'
-        +'<div style="flex:1;background:#f0ede4;border-radius:4px;height:26px;display:flex;align-items:center;padding-left:10px">'
-        +'<span style="font-size:10px;color:#aaa">No data</span></div></div>';
-    }
-    const v = parseFloat(val);
-    const pctW = Math.min((v / maxVal) * 100, 100).toFixed(1);
-    return '<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">'
-      +'<div style="width:56px;font-size:10px;font-weight:700;color:#555;text-align:right;flex-shrink:0">'+label+'</div>'
-      +'<div style="flex:1;background:#f0ede4;border-radius:4px;height:26px;overflow:hidden">'
-      +'<div style="width:'+pctW+'%;height:100%;background:'+color+';display:flex;align-items:center;padding-left:10px">'
-      +'<span style="font-size:13px;font-weight:700;color:#fff">'+v.toFixed(3)+'</span>'
-      +'</div></div></div>';
-  }
-
-  const whrI  = parseFloat(em.intake?.whr)  || null;
-  const whrW4 = parseFloat(em.week4?.whr)   || null;
-  const whrW8 = parseFloat(em.week8?.whr)   || null;
-  const whrMax = Math.max(whrI||0, whrW4||0, whrW8||0, 0.95) * 1.08;
-  const whrDelta = (whrI && whrW8) ? (whrW8 - whrI) : (whrI && whrW4) ? (whrW4 - whrI) : null;
-  const whrDeltaLabel = whrI && whrW8 ? 'Intake → Week 8' : whrI && whrW4 ? 'Intake → Week 4' : null;
-  const hasWHR = whrI || whrW4 || whrW8;
-
-  const whrSection = hasWHR ? (
-    '<div style="margin-bottom:28px">'
-    +'<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-    +'<span>WAIST-TO-HIP RATIO</span>'
-    +'<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">LOWER = HEALTHIER</span>'
-    +'</div>'
-    +whrBarSVG('Intake', whrI, '#c9a227', whrMax)
-    +whrBarSVG('Week 4', whrW4, whrW4 && whrI && whrW4 < whrI ? '#1a7a4a' : '#c9a227', whrMax)
-    +whrBarSVG('Week 8', whrW8, whrW8 && whrI && whrW8 < whrI ? '#1a7a4a' : '#dc2626', whrMax)
-    +(whrDelta !== null ? '<div style="margin-top:10px;padding:.5rem .875rem;background:#f8f7f3;border-radius:8px;border:1px solid #e8e5db;display:flex;align-items:center;gap:12px">'
-      +'<div style="font-size:11px;color:#888">Total change '+whrDeltaLabel+':</div>'
-      +'<div style="font-family:Bebas Neue,sans-serif;font-size:22px;color:'+(whrDelta<0?'#1a7a4a':'#dc2626')+'">'+(whrDelta>0?'+':'')+whrDelta.toFixed(3)+'</div>'
-      +(whrDelta > 0.01 ? '<div style="font-size:10px;color:#888;font-style:italic">Focus: hip circumference reduction</div>' : '')
-      +'</div>' : '')
-    +'</div>'
-  ) : '';
-
-  // ── PERFORMANCE RINGS — driven by MRS_STANDARDS ───────────────
-  // Show progress toward graduation threshold for current avatar + level
-  const _std = (MRS_STANDARDS[c.avatar] && MRS_STANDARDS[c.avatar][c.level]) || null;
-  const _nextStd = (function() {
-    const prog = MRS_PROGRESSION[c.avatar] && MRS_PROGRESSION[c.avatar][c.level];
-    if (!prog) return null;
-    if (prog.next && prog.next !== 'complete' && prog.next !== 'options' && prog.nextLevel) {
-      return (MRS_STANDARDS[prog.next] && MRS_STANDARDS[prog.next][prog.nextLevel]) || null;
-    }
-    return null;
-  })();
-  // Use current level standard as ring target; fall back to next level if Advanced
-  const _ringStd = _std || _nextStd;
-  const _puLabel = _ringStd ? (_ringStd.puForm === 'full' ? 'full only' : 'knee ok') : '';
-  const ringData = _ringStd ? [
-    {key:'kbdl',   label:'KB DEADLIFT', color:'#c9a227', target:{t:_ringStd.kbdl,   l:_ringStd.kbdl+' reps'},          inv:false},
-    {key:'pushups',label:'PUSH-UPS',    color:'#1a7a4a', target:{t:_ringStd.pushups, l:_ringStd.pushups+' ('+_puLabel+')'}, inv:false},
-    {key:'plank',  label:'PLANK HOLD',  color:'#3b82f6', target:{t:_ringStd.plank,   l:_ringStd.plank+' sec'},           inv:false},
-    {key:'row',    label:'500M ROW',    color:'#a855f7', target:{t:_ringStd.row,     l:_ringStd.row+' sec'},             inv:true},
-  ] : [];
-
-  function ring(rd) {
-    const currentVal = parseFloat(latest?.[rd.key]) || parseFloat(em.intake?.[rd.key]) || 0;
-    const intakeVal  = parseFloat(em.intake?.[rd.key]) || 0;
-    const tgt = rd.target.t;
-    let rawPct;
-    if (rd.inv) {
-      // Row: lower is better. If intake=157, target=130, current=152 → (157-152)/(157-130)
-      const range = intakeVal - tgt;
-      rawPct = range > 0 ? ((intakeVal - currentVal) / range) : (currentVal <= tgt ? 1 : 0);
-    } else {
-      rawPct = tgt > 0 ? currentVal / tgt : 0;
-    }
-    const fillPct = Math.min(Math.max(rawPct, 0), 1);
-    const pctLabel = Math.round(fillPct * 100) + '%';
-    // SVG arc math: circle r=42, circumference=2π*42≈264
-    const r = 42, circ = 2 * Math.PI * r;
-    const dash = (fillPct * circ).toFixed(1);
-    const gap  = (circ - parseFloat(dash)).toFixed(1);
-    return '<div style="display:flex;flex-direction:column;align-items:center;gap:8px">'
-      +'<svg width="100" height="100" viewBox="0 0 100 100">'
-      +'<circle cx="50" cy="50" r="'+r+'" fill="none" stroke="#e8e5db" stroke-width="9"/>'
-      +'<circle cx="50" cy="50" r="'+r+'" fill="none" stroke="'+rd.color+'" stroke-width="9"'
-      +' stroke-dasharray="'+dash+' '+gap+'"'
-      +' stroke-dashoffset="'+((circ*0.25).toFixed(1))+'"'
-      +' stroke-linecap="round" transform="rotate(-90 50 50)"/>'
-      +'<text x="50" y="46" text-anchor="middle" font-family="Bebas Neue,sans-serif" font-size="20" fill="#1a1a1a">'+pctLabel+'</text>'
-      +'<text x="50" y="60" text-anchor="middle" font-family="Barlow,sans-serif" font-size="9" fill="#888">'+currentVal+'</text>'
-      +'</svg>'
-      +'<div style="text-align:center">'
-      +'<div style="font-family:Bebas Neue,sans-serif;font-size:11px;letter-spacing:.08em;color:#1a1a1a">'+rd.label+'</div>'
-      +'<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.1em;color:#888">TARGET '+rd.target.l.toUpperCase()+'</div>'
-      +'</div>'
-      +'</div>';
-  }
-
-  const hasPerf = em.intake?.kbdl || em.week4?.kbdl || em.week8?.kbdl;
-  const ringSection = hasPerf ? (
-    '<div style="margin-bottom:28px">'
-    +'<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-    +'<span>PATH TO NEXT LEVEL</span>'
-    +'<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">PERFORMANCE TARGETS · '+c.avatar.toUpperCase()+' STANDARD</span>'
-    +'</div>'
-    +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:20px">'
-    +ringData.map(ring).join('')
-    +'</div>'
-  ) : '';
-
-  // ── AVATAR PROGRESSION PATH — driven by MRS_PROGRESSION ────────
-  // Build the correct track for THIS avatar, not a generic 6-dot sequence
-  (function() {
-    // Walk the progression chain from current avatar/level forward
-    const track = [];
-    let av = c.avatar;
-    let lv = c.level || 'Beginner';
-    const levels = ['Beginner','Intermediate','Advanced'];
-    const maxSteps = 12; // safety cap
-    let steps = 0;
-
-    // Add current position first
-    track.push({avatar:av, level:lv, current:true});
-
-    while (steps < maxSteps) {
-      const prog = MRS_PROGRESSION[av] && MRS_PROGRESSION[av][lv];
-      if (!prog) break;
-      if (prog.next === 'complete') {
-        track.push({avatar:'Elite Maintenance', level:'', current:false, terminal:true});
-        break;
-      }
-      if (prog.next === 'options') {
-        // OG Advanced forks — show both options
-        (prog.options || []).forEach(opt => {
-          track.push({avatar:opt, level:prog.nextLevel || 'Beginner', current:false, fork:true});
-        });
-        break;
-      }
-      const nextAv = prog.next;
-      const nextLv = prog.nextLevel || 'Beginner';
-      // Stop duplicating if we're just advancing within same avatar — only show level changes
-      const lvIdx = levels.indexOf(lv);
-      const nextLvIdx = levels.indexOf(nextLv);
-      if (nextAv === av && nextLvIdx <= lvIdx) break; // prevent infinite loop
-      track.push({avatar:nextAv, level:nextLv, current:false});
-      av = nextAv;
-      lv = nextLv;
-      steps++;
-      // Stop after we've shown the next avatar entry point — don't trace the full chain
-      if (nextAv !== c.avatar) break;
-    }
-
-    const dots = track.map((step, i) => {
-      const dotColor  = step.current ? '#c9a227' : step.fork ? '#a855f7' : '#ddd';
-      const nameColor = step.current ? '#1a1a1a' : step.fork ? '#a855f7' : '#bbb';
-      const nameBold  = step.current ? '700' : '400';
-      const lineColor = '#e8e5db';
-      const displayName = step.level ? step.avatar + ' ' + step.level : step.avatar;
-      return '<div style="display:flex;flex-direction:column;align-items:center;flex:1;position:relative">'
-        +(i < track.length-1 ? '<div style="position:absolute;top:6px;left:50%;right:-50%;height:2px;background:'+lineColor+';z-index:0"></div>' : '')
-        +'<div style="width:14px;height:14px;border-radius:50%;background:'+dotColor+';position:relative;z-index:1;flex-shrink:0'+(step.current?';box-shadow:0 0 0 3px #fff,0 0 0 5px #c9a227':'')+'"></div>'
-        +'<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:'+nameBold+';letter-spacing:.06em;text-transform:uppercase;color:'+nameColor+';margin-top:5px;text-align:center;line-height:1.3">'+displayName+'</div>'
-        +(step.current ? '<div style="font-size:8px;font-weight:700;color:#c9a227;margin-top:2px">YOU ARE HERE</div>' : '')
-        +((!step.current && i === 1 && !step.fork) ? '<div style="font-size:8px;color:#888;margin-top:2px">NEXT</div>' : '')
-        +(step.fork ? '<div style="font-size:8px;color:#a855f7;margin-top:2px">OPTION</div>' : '')
-        +'</div>';
-    }).join('');
-
-    window._avatarPathHtml = '<div style="display:flex;align-items:flex-start;gap:0">'+dots+'</div>';
-  })();
-
-  const avatarSection = '<div style="margin-bottom:20px;padding:14px 16px;background:#f8f7f3;border-radius:10px;border:1px solid #e8e5db">'
-    +(window._avatarPathHtml || '')
-    +'</div>';
-
-  const ringAndPathSection = hasPerf ? (ringSection + avatarSection + '</div>') : '';
-
-  // ── FULL HTML ──────────────────────────────────────────────────
-  const html = '<!DOCTYPE html>'
-    +'<html lang="en"><head><meta charset="UTF-8">'
-    +'<title>Metabolic Rebuild System\u2122 Progress Report \u2014 '+c.name+'</title>'
-    +'<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">'
-    +'<style>'
-    +'*{box-sizing:border-box;margin:0;padding:0}'
-    +'body{font-family:Barlow,sans-serif;background:#fff;color:#1a1a1a;max-width:760px;margin:0 auto;padding:40px 32px}'
-    +'.hero{background:#0f0f0c;border-radius:12px;padding:28px 32px;margin-bottom:28px;display:flex;justify-content:space-between;align-items:flex-end}'
-    +'.brand{font-family:Bebas Neue,sans-serif;font-size:32px;letter-spacing:.06em;color:#fff;line-height:1}'
-    +'.brand em{color:#c9a227;font-style:normal}'
-    +'.brand-sub{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.4);margin-top:3px}'
-    +'.client-block{text-align:right}'
-    +'.client-name{font-family:Bebas Neue,sans-serif;font-size:22px;letter-spacing:.04em;color:#fff;line-height:1;margin-bottom:4px}'
-    +'.client-meta{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:#c9a227}'
-    +'.section-title{font-family:Bebas Neue,sans-serif;font-size:18px;letter-spacing:.05em;color:#0f0f0c;border-bottom:2px solid #0f0f0c;padding-bottom:5px;margin-bottom:14px}'
-    +'.hero-stat{background:#f8f7f3;border-radius:10px;padding:20px 24px;margin-bottom:28px;display:flex;align-items:center;gap:20px;border:1px solid #e8e5db}'
-    +'.hero-number{font-family:Bebas Neue,sans-serif;font-size:52px;color:#c9a227;line-height:1}'
-    +'.hero-label{font-size:13px;color:#555;line-height:1.5}'
-    +'.hero-label strong{color:#1a1a1a;display:block;font-size:15px;margin-bottom:2px}'
-    +'table{width:100%;border-collapse:collapse;margin-bottom:28px}'
-    +'th{font-family:Barlow Condensed,sans-serif;font-size:10px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;padding:.5rem .75rem;border-bottom:2px solid #0f0f0c;text-align:center}'
-    +'th:first-child{text-align:left}'
-    +'.quote{background:#0f0f0c;border-radius:10px;padding:20px 24px;margin-bottom:24px}'
-    +'.quote-text{font-family:Bebas Neue,sans-serif;font-size:20px;letter-spacing:.04em;color:#f2f0e8;line-height:1.2}'
-    +'.quote-attr{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#c9a227;margin-top:8px}'
-    +'.footer-bar{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e8e5db;padding-top:12px;margin-top:8px}'
-    +'.footer-brand{font-family:Barlow Condensed,sans-serif;font-size:8px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#bbb}'
-    +'.footer-brand em{color:#c9a227;font-style:normal}'
-    +'.compliance-bar{height:8px;border-radius:4px;background:#e8e5db;overflow:hidden;margin-top:6px}'
-    +'.compliance-fill{height:100%;border-radius:4px}'
-    +'.print-btn{position:fixed;top:1rem;right:1rem;padding:.6rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:15px;letter-spacing:.08em;cursor:pointer}'
-    +'@media print{.print-btn{display:none}body{padding:24px 28px}}'
-    +'</style></head><body>'
-    +'<button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">PRINT / PDF</button>'
-
-    // Header
-    +'<div class="hero">'
-    +'<div><div class="brand">Metabolic Rebuild System<em>\u2122</em></div>'
-    +'<div class="brand-sub">Metabolic Rebuild System\u2122 \u00b7 Built For The Moment\u2122</div></div>'
-    +'<div class="client-block">'
-    +'<div class="client-name">'+c.name+'</div>'
-    +'<div class="client-meta">'+c.avatar+' \u00b7 '+c.level+' \u00b7 '+c.freq+'</div>'
-    +'<div class="client-meta" style="color:rgba(255,255,255,.4);margin-top:2px">'+new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})+'</div>'
-    +'</div></div>'
-
-    // Hero metric
-    +(heroMetric && heroChange
-      ? '<div class="hero-stat"><div class="hero-number">'+heroChange.text+'</div>'
-        +'<div class="hero-label"><strong>'+heroMetric.label+'</strong>'
-        +'From '+(em.intake?.[heroMetric.key]||'—')+' to '+((latest)?.[heroMetric.key]||'—')+' '+heroMetric.unit
-        +' \u2014 the single biggest measurable change in this program.</div></div>'
-      : '')
-
-    // Progress table
-    +(hasData
-      ? '<div class="section-title">PROGRESS TRACKER</div>'
-        +'<table><thead><tr>'
-        +'<th>Metric</th><th>Intake</th><th>Week 4</th><th>Week 8</th><th>Change</th>'
-        +'</tr></thead><tbody>'+metricRows+'</tbody></table>'
-      : '')
-
-    // WHR chart
-    + whrSection
-
-    // Performance rings + avatar path
-    + ringAndPathSection
-
-    // Compliance
-    // Cardiovascular section
-    +(function(){
-      const rhrI  = em.intake?.rhr;
-      const rhrW4 = em.week4?.rhr;
-      const rhrW8 = em.week8?.rhr;
-      const bpI   = em.intake?.bp;
-      const bpW4  = em.week4?.bp;
-      const bpW8  = em.week8?.bp;
-      const hasCardio = rhrI || rhrW4 || rhrW8 || bpI || bpW4 || bpW8;
-      if (!hasCardio) return '';
-
-      // RHR classification
-      function rhrClass(bpm) {
-        if (!bpm) return null;
-        const r = parseFloat(bpm);
-        if (r <= 60) return {label:'Athletic', color:'#1a7a4a'};
-        if (r <= 70) return {label:'Good', color:'#1a7a4a'};
-        if (r <= 80) return {label:'Average', color:'#c9a227'};
-        if (r <= 90) return {label:'Above Average Risk', color:'#f97316'};
-        return {label:'Needs Attention', color:'#dc2626'};
-      }
-
-      // BP classification
-      function bpClass(bp) {
-        if (!bp) return null;
-        const parts = bp.split('/');
-        if (parts.length !== 2) return null;
-        const sys = parseFloat(parts[0]), dia = parseFloat(parts[1]);
-        if (sys < 120 && dia < 80) return {label:'Normal', color:'#1a7a4a'};
-        if (sys < 130 && dia < 80) return {label:'Elevated', color:'#c9a227'};
-        if (sys < 140 || dia < 90) return {label:'Stage 1 HTN', color:'#f97316'};
-        return {label:'Stage 2 HTN — Refer to physician', color:'#dc2626'};
-      }
-
-      const latestRHR = rhrW8 || rhrW4 || rhrI;
-      const latestBP = bpW8 || bpW4 || bpI;
-      const rhrCls = rhrClass(latestRHR);
-      const bpCls = bpClass(latestBP);
-
-      // RHR change
-      let rhrChange = '';
-      if (rhrI && latestRHR && rhrI !== latestRHR) {
-        const diff = parseFloat(latestRHR) - parseFloat(rhrI);
-        const good = diff < 0;
-        rhrChange = `<span style="font-weight:800;color:${good?'#1a7a4a':'#dc2626'}">${diff > 0 ? '+' : ''}${diff.toFixed(0)} BPM</span>`;
-      }
-
-      return '<div class="section-title">CARDIOVASCULAR HEALTH</div>'
-        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px">'
-        // RHR card
-        + '<div style="background:#f8f7f3;border-radius:10px;padding:14px 16px;border:1px solid #e8e5db">'
-        + '<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;margin-bottom:6px">Resting Heart Rate</div>'
-        + (rhrI ? '<div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:3px"><span>Intake</span><span style="font-weight:700;color:#1a1a1a">' + rhrI + ' BPM</span></div>' : '')
-        + (rhrW4 ? '<div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:3px"><span>Week 4</span><span style="font-weight:700;color:#1a1a1a">' + rhrW4 + ' BPM</span></div>' : '')
-        + (rhrW8 ? '<div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:3px"><span>Week 8</span><span style="font-weight:700;color:#1a1a1a">' + rhrW8 + ' BPM</span></div>' : '')
-        + (rhrCls ? '<div style="margin-top:8px;padding:5px 10px;background:' + rhrCls.color + '22;border-radius:6px;font-size:10px;font-weight:700;color:' + rhrCls.color + '">' + rhrCls.label + (rhrChange ? ' · ' + rhrChange : '') + '</div>' : '')
-        + '</div>'
-        // BP card
-        + '<div style="background:#f8f7f3;border-radius:10px;padding:14px 16px;border:1px solid #e8e5db">'
-        + '<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;margin-bottom:6px">Blood Pressure</div>'
-        + (bpI ? '<div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:3px"><span>Intake</span><span style="font-weight:700;color:#1a1a1a">' + bpI + '</span></div>' : '')
-        + (bpW4 ? '<div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:3px"><span>Week 4</span><span style="font-weight:700;color:#1a1a1a">' + bpW4 + '</span></div>' : '')
-        + (bpW8 ? '<div style="display:flex;justify-content:space-between;font-size:11px;color:#555;margin-bottom:3px"><span>Week 8</span><span style="font-weight:700;color:#1a1a1a">' + bpW8 + '</span></div>' : '')
-        + (bpCls ? '<div style="margin-top:8px;padding:5px 10px;background:' + bpCls.color + '22;border-radius:6px;font-size:10px;font-weight:700;color:' + bpCls.color + '">' + bpCls.label + '</div>' : '')
-        + '</div>'
-        + '</div>';
-    })()
-
-    +(compliancePct !== null
-      ? '<div class="section-title">COMPLIANCE</div>'
-        +'<div style="display:flex;align-items:center;gap:16px;margin-bottom:24px">'
-        +'<div style="font-family:Bebas Neue,sans-serif;font-size:42px;color:'+(compliancePct>=80?'#1a7a4a':compliancePct>=60?'#c9a227':'#dc2626')+';line-height:1">'+compliancePct+'%</div>'
-        +'<div><div style="font-size:13px;font-weight:600;color:#1a1a1a">'+doneSess+' of '+totalSess+' sessions completed</div>'
-        +'<div style="font-size:11px;color:#888">'+cw.length+' week'+(cw.length!==1?'s':'')+' tracked</div>'
-        +'<div class="compliance-bar" style="width:200px;margin-top:6px"><div class="compliance-fill" style="width:'+compliancePct+'%;background:'+(compliancePct>=80?'#1a7a4a':compliancePct>=60?'#c9a227':'#dc2626')+'"></div></div>'
-        +'</div></div>'
-      : '')
-
-    // Quote
-    +'<div class="quote">'
-    +'<div class="quote-text">'+(avTaglines[c.avatar]||'Built For The Moment\u2122.')+'</div>'
-    +'<div class="quote-attr">\u2014 Metabolic Rebuild System\u2122 \u00b7 '+c.avatar+' \u00b7 Built For The Moment\u2122</div>'
-    +'</div>'
-
-    // Footer (Fix #6: QR + "Scan to open your Portal" caption removed \u2014 a
-    // graduating client shouldn't be sent back into their logging portal; a
-    // proper win-card with a QR comes post-freeze. This also drops the
-    // api.qrserver.com live-network image so the report prints clean offline.)
-    +(function(){
-      return '<div class="footer-bar">'
-        +'<div>'
-        +'<div class="footer-brand"><em>Metabolic Rebuild System\u2122</em> \u00b7 Built For The Moment\u2122 \u00b7 Justin Holmes \u00b7 Coach Use Only</div>'
-        +'<div class="footer-brand" style="margin-top:3px">Generated '+new Date().toLocaleDateString()+'</div>'
-        +'</div>'
-        +'</div>';
-    })()
-    +'<script>document.fonts.ready.then(()=>{});<\/script>'
-    +'</body></html>';
-
-  const win = window.open('','_blank');
-  if (!win) { alert('Allow pop-ups then try again.'); return; }
-  win.document.write(html);
-  win.document.close();
-}
-
-
-// ══════════════════════════════════════════════════════════════════
-// INTAKE ASSESSMENT REPORT — the $100 take-home / primary sales tool.
-// Runs on INTAKE data ONLY. Reframed from self-vs-self "improvement" to
-// "your baseline vs where your avatar should be — here's the gap to close."
-// NEW, non-protected. Reuses printProgressReport's style/print machinery,
-// the MRS_STANDARDS performance rings, and the avatar progression path.
-// printProgressReport is left BYTE-IDENTICAL.
-// ══════════════════════════════════════════════════════════════════
-function printIntakeReport(clientId) {
-  const c = clientId ? (db().clients.find(x=>x.id===clientId)||getClient()) : getClient();
-  if (!c) return;
-
-  const m = c.measurements || {};
-  const intake = enrichRecord(m.intake);
-  if (!intake) { alert('No intake measurements recorded yet. Complete the intake assessment first.'); return; }
-  const gender = c.gender || 'M';
-
-  // ── PSS HERO — composite starting number + 3 pillar sub-scores ──
-  // Composite = mean of the three REAL legs (Performance / Structure /
-  // Cardio). The Function Score leg is a stub — omitted entirely.
-  const pss = calcPSS(intake, gender) || {};
-  const pillarDefs = [
-    {key:'perfScore',   label:'Performance', sub:'KB DL · Push-Ups · Row · Plank'},
-    {key:'structScore', label:'Structure',   sub:'WHR · Body Fat'},
-    {key:'cardioScore', label:'Cardio',      sub:'Resting HR · Blood Pressure'},
-  ];
-  const pillarVals = pillarDefs.map(p=>pss[p.key]).filter(v=>v!==null&&v!==undefined);
-  const composite = pillarVals.length
-    ? Math.round((pillarVals.reduce((a,b)=>a+b,0)/pillarVals.length)*10)/10
-    : null;
-
-  const pillarCards = pillarDefs.map(p=>{
-    const v = pss[p.key];
-    const col = scoreColor(v);
-    return '<div style="flex:1;background:#f8f7f3;border:1px solid #e8e5db;border-radius:10px;padding:12px 14px;text-align:center">'
-      +'<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;margin-bottom:4px">'+p.label+'</div>'
-      +'<div style="font-family:Bebas Neue,sans-serif;font-size:34px;line-height:1;color:'+(v==null?'#bbb':col)+'">'+(v==null?'—':v)+'<span style="font-size:14px;color:#aaa">/10</span></div>'
-      +'<div style="font-size:10px;font-weight:700;color:'+(v==null?'#bbb':col)+';margin-top:2px">'+(v==null?'No data':scoreLabel(v))+'</div>'
-      +'<div style="font-size:8px;color:#aaa;margin-top:4px;line-height:1.3">'+p.sub+'</div>'
-      +'</div>';
-  }).join('');
-
-  const compositeCol = scoreColor(composite);
-  const pssHero = '<div class="hero-stat" style="flex-direction:column;align-items:stretch;gap:14px">'
-    +'<div style="display:flex;align-items:center;gap:20px">'
-    +'<div class="hero-number" style="color:'+(composite==null?'#bbb':compositeCol)+'">'+(composite==null?'—':composite)+'<span style="font-size:22px;color:#aaa">/10</span></div>'
-    +'<div class="hero-label"><strong>Your Starting Score</strong>'
-    +'Composite Performance Scoring System baseline, drawn from your intake numbers. '
-    +'This is the line everything after today gets measured against.</div>'
-    +'</div>'
-    +'<div style="display:flex;gap:8px">'+pillarCards+'</div>'
-    +'</div>';
-
-  // ── PERFORMANCE — YOUR BASELINE vs YOUR AVATAR STANDARD ─────────
-  // assessGraduation returns {val,target,passed,pct} per metric against
-  // MRS_STANDARDS[avatar][level]. Framed as the roadmap, not a grade.
-  const grad = assessGraduation(c, intake);
-  const PERF = [
-    {key:'kbdl',   label:'KB Deadlift', unit:'reps', lower:false},
-    {key:'pushups',label:'Push-Ups',    unit:'reps', lower:false},
-    {key:'plank',  label:'Plank Hold',  unit:'sec',  lower:false},
-    {key:'row',    label:'500m Row',    unit:'sec',  lower:true },
-  ];
-  let perfSection = '';
-  if (grad && grad.metrics) {
-    const rows = PERF.map(f=>{
-      const mx = grad.metrics[f.key];
-      if (!mx) return '';
-      const hasVal = mx.val && !isNaN(mx.val);
-      const formNote = f.key==='pushups' && mx.formRequired
-        ? ' <span style="color:#aaa;font-size:9px">('+(mx.formRequired==='full'?'full only':'knee ok')+')</span>' : '';
-      let gapCell;
-      if (!hasVal) {
-        gapCell = '<span style="color:#aaa">— not tested —</span>';
-      } else if (mx.passed) {
-        gapCell = '<span style="font-size:11px;font-weight:800;color:#1a7a4a">✓ STANDARD MET</span>';
-      } else {
-        const gap = f.lower ? Math.round(mx.val - mx.target) : Math.round(mx.target - mx.val);
-        const gapTxt = f.lower ? gap+' sec to cut' : gap+' '+f.unit+' to add';
-        gapCell = '<span style="font-size:12px;font-weight:800;color:#c9a227">'+gapTxt+'</span>';
-      }
-      const pctW = hasVal ? Math.min(Math.max(mx.pct,0),100) : 0;
-      const barCol = mx.passed ? '#1a7a4a' : pctW>=80 ? '#c9a227' : '#dc2626';
-      return '<tr style="border-bottom:1px solid #f0ede4">'
-        +'<td style="padding:.55rem .75rem;font-size:12px;color:#555;font-weight:500">'+f.label+formNote
-          +'<div style="height:5px;background:#f0ede4;border-radius:3px;overflow:hidden;margin-top:5px;max-width:180px"><div style="width:'+pctW+'%;height:100%;background:'+barCol+';border-radius:3px"></div></div></td>'
-        +'<td style="padding:.55rem .75rem;text-align:center;font-size:14px;font-weight:800;color:#1a1a1a">'+(hasVal?mx.val:'—')+'<span style="font-size:9px;color:#aaa"> '+f.unit+'</span></td>'
-        +'<td style="padding:.55rem .75rem;text-align:center;font-size:14px;font-weight:700;color:#c9a227">'+mx.target+'<span style="font-size:9px;color:#c9a227"> '+f.unit+'</span></td>'
-        +'<td style="padding:.55rem .75rem;text-align:center">'+gapCell+'</td>'
-        +'</tr>';
-    }).join('');
-    perfSection = '<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-      +'<span>PERFORMANCE ASSESSMENT — YOUR BASELINE</span>'
-      +'<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">vs YOUR '+c.avatar.toUpperCase()+' · '+String(c.level||'').toUpperCase()+' STANDARD</span>'
-      +'</div>'
-      +'<table><thead><tr>'
-      +'<th>Movement</th><th>Your Baseline</th><th>Avatar Standard</th><th>Gap to Close</th>'
-      +'</tr></thead><tbody>'+rows+'</tbody></table>';
-  }
-
-  // ── PERFORMANCE RINGS (reused, intake vs target) ───────────────
-  const _std = (MRS_STANDARDS[c.avatar] && MRS_STANDARDS[c.avatar][c.level]) || null;
-  const _puLabel = _std ? (_std.puForm === 'full' ? 'full only' : 'knee ok') : '';
-  const ringData = _std ? [
-    {key:'kbdl',   label:'KB DEADLIFT', color:'#c9a227', target:{t:_std.kbdl,   l:_std.kbdl+' reps'},                inv:false},
-    {key:'pushups',label:'PUSH-UPS',    color:'#1a7a4a', target:{t:_std.pushups,l:_std.pushups+' ('+_puLabel+')'},   inv:false},
-    {key:'plank',  label:'PLANK HOLD',  color:'#3b82f6', target:{t:_std.plank,  l:_std.plank+' sec'},                inv:false},
-    {key:'row',    label:'500M ROW',    color:'#a855f7', target:{t:_std.row,    l:_std.row+' sec'},                  inv:true },
-  ] : [];
-  function iring(rd) {
-    const currentVal = parseFloat(intake?.[rd.key]) || 0;
-    const tgt = rd.target.t;
-    let rawPct;
-    if (rd.inv) {
-      rawPct = currentVal>0 ? (tgt>0 ? tgt/currentVal : 0) : 0;
-    } else {
-      rawPct = tgt>0 ? currentVal/tgt : 0;
-    }
-    const fillPct = Math.min(Math.max(rawPct,0),1);
-    const pctLabel = Math.round(fillPct*100)+'%';
-    const r=42, circ=2*Math.PI*r;
-    const dash=(fillPct*circ).toFixed(1);
-    const gap=(circ-parseFloat(dash)).toFixed(1);
-    return '<div style="display:flex;flex-direction:column;align-items:center;gap:8px">'
-      +'<svg width="100" height="100" viewBox="0 0 100 100">'
-      +'<circle cx="50" cy="50" r="'+r+'" fill="none" stroke="#e8e5db" stroke-width="9"/>'
-      +'<circle cx="50" cy="50" r="'+r+'" fill="none" stroke="'+rd.color+'" stroke-width="9"'
-      +' stroke-dasharray="'+dash+' '+gap+'"'
-      +' stroke-dashoffset="'+((circ*0.25).toFixed(1))+'"'
-      +' stroke-linecap="round" transform="rotate(-90 50 50)"/>'
-      +'<text x="50" y="46" text-anchor="middle" font-family="Bebas Neue,sans-serif" font-size="20" fill="#1a1a1a">'+pctLabel+'</text>'
-      +'<text x="50" y="60" text-anchor="middle" font-family="Barlow,sans-serif" font-size="9" fill="#888">'+currentVal+'</text>'
-      +'</svg>'
-      +'<div style="text-align:center">'
-      +'<div style="font-family:Bebas Neue,sans-serif;font-size:11px;letter-spacing:.08em;color:#1a1a1a">'+rd.label+'</div>'
-      +'<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.1em;color:#888">TARGET '+rd.target.l.toUpperCase()+'</div>'
-      +'</div>'
-      +'</div>';
-  }
-  const hasPerf = intake?.kbdl;
-  const ringSection = (hasPerf && ringData.length) ? (
-    '<div style="margin-bottom:20px">'
-    +'<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-    +'<span>PATH TO STANDARD</span>'
-    +'<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">PERFORMANCE TARGETS · '+c.avatar.toUpperCase()+' STANDARD</span>'
-    +'</div>'
-    +'<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px">'
-    +ringData.map(iring).join('')
-    +'</div></div>'
-  ) : '';
-
-  // ── AVATAR PROGRESSION PATH (reused) ───────────────────────────
-  const avatarPathHtml = (function() {
-    const track = [];
-    let av = c.avatar;
-    let lv = c.level || 'Beginner';
-    const levels = ['Beginner','Intermediate','Advanced'];
-    const maxSteps = 12;
-    let steps = 0;
-    track.push({avatar:av, level:lv, current:true});
-    while (steps < maxSteps) {
-      const prog = MRS_PROGRESSION[av] && MRS_PROGRESSION[av][lv];
-      if (!prog) break;
-      if (prog.next === 'complete') { track.push({avatar:'Elite Maintenance', level:'', current:false, terminal:true}); break; }
-      if (prog.next === 'options') { (prog.options || []).forEach(opt => { track.push({avatar:opt, level:prog.nextLevel || 'Beginner', current:false, fork:true}); }); break; }
-      const nextAv = prog.next;
-      const nextLv = prog.nextLevel || 'Beginner';
-      const lvIdx = levels.indexOf(lv);
-      const nextLvIdx = levels.indexOf(nextLv);
-      if (nextAv === av && nextLvIdx <= lvIdx) break;
-      track.push({avatar:nextAv, level:nextLv, current:false});
-      av = nextAv; lv = nextLv; steps++;
-      if (nextAv !== c.avatar) break;
-    }
-    const dots = track.map((step, i) => {
-      const dotColor  = step.current ? '#c9a227' : step.fork ? '#a855f7' : '#ddd';
-      const nameColor = step.current ? '#1a1a1a' : step.fork ? '#a855f7' : '#bbb';
-      const nameBold  = step.current ? '700' : '400';
-      const lineColor = '#e8e5db';
-      const displayName = step.level ? step.avatar + ' ' + step.level : step.avatar;
-      return '<div style="display:flex;flex-direction:column;align-items:center;flex:1;position:relative">'
-        +(i < track.length-1 ? '<div style="position:absolute;top:6px;left:50%;right:-50%;height:2px;background:'+lineColor+';z-index:0"></div>' : '')
-        +'<div style="width:14px;height:14px;border-radius:50%;background:'+dotColor+';position:relative;z-index:1;flex-shrink:0'+(step.current?';box-shadow:0 0 0 3px #fff,0 0 0 5px #c9a227':'')+'"></div>'
-        +'<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:'+nameBold+';letter-spacing:.06em;text-transform:uppercase;color:'+nameColor+';margin-top:5px;text-align:center;line-height:1.3">'+displayName+'</div>'
-        +(step.current ? '<div style="font-size:8px;font-weight:700;color:#c9a227;margin-top:2px">YOU ARE HERE</div>' : '')
-        +((!step.current && i === 1 && !step.fork) ? '<div style="font-size:8px;color:#888;margin-top:2px">NEXT</div>' : '')
-        +(step.fork ? '<div style="font-size:8px;color:#a855f7;margin-top:2px">OPTION</div>' : '')
-        +'</div>';
-    }).join('');
-    return '<div style="display:flex;align-items:flex-start;gap:0">'+dots+'</div>';
-  })();
-  const avatarSection = hasPerf ? ('<div style="margin-bottom:20px;padding:14px 16px;background:#f8f7f3;border-radius:10px;border:1px solid #e8e5db">'+avatarPathHtml+'</div>') : '';
-
-  // ── STRUCTURE — BASELINE vs CLINICAL RANGE (WHO / ACSM) ─────────
-  function whrClinical(whr, g) {
-    if (whr==null||isNaN(parseFloat(whr))) return null;
-    const w = parseFloat(whr), healthy = g==='F'?0.80:0.90, moderate = g==='F'?0.85:0.95;
-    const cls = w<=healthy ? {label:'Healthy Range', color:'#1a7a4a'} : w<=moderate ? {label:'Moderate Risk', color:'#c9a227'} : {label:'Elevated Risk', color:'#dc2626'};
-    return {val:w.toFixed(3), cls, anchor:'WHO healthy ≤'+healthy.toFixed(2)+' ('+(g==='F'?'F':'M')+')'};
-  }
-  function bfClinical(bf, g) {
-    if (bf==null||isNaN(parseFloat(bf))) return null;
-    const b = parseFloat(bf), fit = g==='F'?24:17, ok = g==='F'?31:24;
-    const cls = b<=fit ? {label:'Fitness / Athletic', color:'#1a7a4a'} : b<=ok ? {label:'Acceptable', color:'#c9a227'} : {label:'Above Range', color:'#dc2626'};
-    return {val:b.toFixed(1)+'%', cls, anchor:'ACSM fitness ≤'+fit+'% ('+(g==='F'?'F':'M')+')'};
-  }
-  function structRow(name, data, source) {
-    if (!data) return '';
-    return '<div style="background:#f8f7f3;border-radius:10px;padding:14px 16px;border:1px solid #e8e5db">'
-      +'<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">'
-      +'<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888">'+name+'</div>'
-      +'<div style="font-family:Barlow Condensed,sans-serif;font-size:8px;font-weight:700;letter-spacing:.1em;color:#bbb">'+source+'</div></div>'
-      +'<div style="display:flex;align-items:center;gap:10px">'
-      +'<div style="font-family:Bebas Neue,sans-serif;font-size:26px;color:#1a1a1a;line-height:1">'+data.val+'</div>'
-      +'<div style="padding:4px 10px;background:'+data.cls.color+'22;border-radius:6px;font-size:10px;font-weight:700;color:'+data.cls.color+'">'+data.cls.label+'</div></div>'
-      +'<div style="font-size:9px;color:#aaa;margin-top:6px">Baseline vs '+data.anchor+'</div>'
-      +'</div>';
-  }
-  const whrData = whrClinical(intake.whr, gender);
-  const bfData  = bfClinical(intake.bodyfat, gender);
-  // Raw body-composition baselines (no clinical target — labeled as such).
-  const bodyRaw = [
-    {k:'weight', label:'Body Weight', u:'lbs'},
-    {k:'waist',  label:'Waist',       u:'in'},
-    {k:'hips',   label:'Hips',        u:'in'},
-    {k:'smm',    label:'Muscle Mass', u:'lbs'},
-  ].filter(x=>intake[x.k]&&!isNaN(parseFloat(intake[x.k])));
-  const bodyRawStrip = bodyRaw.length
-    ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'
-      +bodyRaw.map(x=>'<div style="flex:1;min-width:90px;background:#fff;border:1px solid #e8e5db;border-radius:8px;padding:8px 10px;text-align:center"><div style="font-size:8px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#aaa">'+x.label+'</div><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:#1a1a1a">'+intake[x.k]+'<span style="font-size:9px;color:#aaa"> '+x.u+'</span></div></div>').join('')
-      +'</div><div style="font-size:9px;color:#bbb;margin-top:4px;font-style:italic">Baseline measurements — tracked for change, no clinical target.</div>'
-    : '';
-  const hasStruct = whrData || bfData || bodyRaw.length;
-  const structSection = hasStruct ? (
-    '<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-    +'<span>BODY COMPOSITION — BASELINE</span>'
-    +'<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">vs CLINICAL RANGE</span>'
-    +'</div>'
-    +((whrData||bfData) ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:4px">'+structRow('Waist-to-Hip Ratio', whrData, 'WHO')+structRow('Body Fat', bfData, 'ACSM')+'</div>' : '')
-    +bodyRawStrip
-    +'<div style="margin-bottom:24px"></div>'
-  ) : '';
-
-  // ── CARDIOVASCULAR — BASELINE vs CLINICAL RANGE (AHA/ACC) ───────
-  function rhrClass(bpm) {
-    if (!bpm) return null;
-    const r = parseFloat(bpm);
-    if (isNaN(r)) return null;
-    if (r <= 60) return {label:'Athletic', color:'#1a7a4a'};
-    if (r <= 70) return {label:'Good', color:'#1a7a4a'};
-    if (r <= 80) return {label:'Average', color:'#c9a227'};
-    if (r <= 90) return {label:'Above Average Risk', color:'#f97316'};
-    return {label:'Needs Attention', color:'#dc2626'};
-  }
-  function bpClass(bp) {
-    if (!bp || typeof bp !== 'string') return null;
-    const parts = bp.split('/');
-    if (parts.length !== 2) return null;
-    const sys = parseFloat(parts[0]), dia = parseFloat(parts[1]);
-    if (isNaN(sys)||isNaN(dia)) return null;
-    if (sys < 120 && dia < 80) return {label:'Normal', color:'#1a7a4a'};
-    if (sys < 130 && dia < 80) return {label:'Elevated', color:'#c9a227'};
-    if (sys < 140 || dia < 90) return {label:'Stage 1 HTN', color:'#f97316'};
-    return {label:'Stage 2 HTN — Refer to physician', color:'#dc2626'};
-  }
-  const rhrCls = rhrClass(intake.rhr);
-  const bpCls  = bpClass(intake.bp);
-  const hasCardio = intake.rhr || intake.bp;
-  const cardioSection = hasCardio ? (
-    '<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-    +'<span>CARDIOVASCULAR — BASELINE</span>'
-    +'<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">vs CLINICAL RANGE · AHA/ACC</span>'
-    +'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px">'
-    +'<div style="background:#f8f7f3;border-radius:10px;padding:14px 16px;border:1px solid #e8e5db">'
-    +'<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;margin-bottom:6px">Resting Heart Rate</div>'
-    +(intake.rhr?'<div style="display:flex;align-items:center;gap:10px"><div style="font-family:Bebas Neue,sans-serif;font-size:26px;color:#1a1a1a;line-height:1">'+intake.rhr+'<span style="font-size:11px;color:#aaa"> BPM</span></div>'+(rhrCls?'<div style="padding:4px 10px;background:'+rhrCls.color+'22;border-radius:6px;font-size:10px;font-weight:700;color:'+rhrCls.color+'">'+rhrCls.label+'</div>':'')+'</div>':'<div style="font-size:11px;color:#aaa">Not recorded</div>')
-    +'<div style="font-size:9px;color:#aaa;margin-top:6px">AHA · 60–100 BPM normal · &lt;60 athletic</div></div>'
-    +'<div style="background:#f8f7f3;border-radius:10px;padding:14px 16px;border:1px solid #e8e5db">'
-    +'<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;margin-bottom:6px">Blood Pressure</div>'
-    +(intake.bp?'<div style="display:flex;align-items:center;gap:10px"><div style="font-family:Bebas Neue,sans-serif;font-size:26px;color:#1a1a1a;line-height:1">'+intake.bp+'</div>'+(bpCls?'<div style="padding:4px 10px;background:'+bpCls.color+'22;border-radius:6px;font-size:10px;font-weight:700;color:'+bpCls.color+'">'+bpCls.label+'</div>':'')+'</div>':'<div style="font-size:11px;color:#aaa">Not recorded</div>')
-    +'<div style="font-size:9px;color:#aaa;margin-top:6px">AHA/ACC · &lt;120/80 normal</div></div>'
-    +'</div>'
-  ) : '';
-
-  const intakeTaglines = {
-    Comeback:"You've done hard before. This is the map back.",
-    Workhorse:"Here's the work — and exactly where it points.",
-    'Built Different':"This is the baseline. Now we build.",
-    OG:"Strong start. Here's the standard to chase.",
-    Builder:"Every number here is the standard to beat.",
-    Apex:"This is your starting line. The bar is set."
-  };
-
-  // ── FULL HTML (style block reused verbatim from printProgressReport) ──
-  const html = '<!DOCTYPE html>'
-    +'<html lang="en"><head><meta charset="UTF-8">'
-    +'<title>Metabolic Rebuild System™ Intake Assessment — '+c.name+'</title>'
-    +'<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">'
-    +'<style>'
-    +'*{box-sizing:border-box;margin:0;padding:0}'
-    +'body{font-family:Barlow,sans-serif;background:#fff;color:#1a1a1a;max-width:760px;margin:0 auto;padding:40px 32px}'
-    +'.hero{background:#0f0f0c;border-radius:12px;padding:28px 32px;margin-bottom:28px;display:flex;justify-content:space-between;align-items:flex-end}'
-    +'.brand{font-family:Bebas Neue,sans-serif;font-size:32px;letter-spacing:.06em;color:#fff;line-height:1}'
-    +'.brand em{color:#c9a227;font-style:normal}'
-    +'.brand-sub{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.4);margin-top:3px}'
-    +'.client-block{text-align:right}'
-    +'.client-name{font-family:Bebas Neue,sans-serif;font-size:22px;letter-spacing:.04em;color:#fff;line-height:1;margin-bottom:4px}'
-    +'.client-meta{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:#c9a227}'
-    +'.section-title{font-family:Bebas Neue,sans-serif;font-size:18px;letter-spacing:.05em;color:#0f0f0c;border-bottom:2px solid #0f0f0c;padding-bottom:5px;margin-bottom:14px}'
-    +'.hero-stat{background:#f8f7f3;border-radius:10px;padding:20px 24px;margin-bottom:28px;display:flex;align-items:center;gap:20px;border:1px solid #e8e5db}'
-    +'.hero-number{font-family:Bebas Neue,sans-serif;font-size:52px;color:#c9a227;line-height:1}'
-    +'.hero-label{font-size:13px;color:#555;line-height:1.5}'
-    +'.hero-label strong{color:#1a1a1a;display:block;font-size:15px;margin-bottom:2px}'
-    +'table{width:100%;border-collapse:collapse;margin-bottom:28px}'
-    +'th{font-family:Barlow Condensed,sans-serif;font-size:10px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;padding:.5rem .75rem;border-bottom:2px solid #0f0f0c;text-align:center}'
-    +'th:first-child{text-align:left}'
-    +'.quote{background:#0f0f0c;border-radius:10px;padding:20px 24px;margin-bottom:24px}'
-    +'.quote-text{font-family:Bebas Neue,sans-serif;font-size:20px;letter-spacing:.04em;color:#f2f0e8;line-height:1.2}'
-    +'.quote-attr{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#c9a227;margin-top:8px}'
-    +'.footer-bar{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e8e5db;padding-top:12px;margin-top:8px}'
-    +'.footer-brand{font-family:Barlow Condensed,sans-serif;font-size:8px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#bbb}'
-    +'.footer-brand em{color:#c9a227;font-style:normal}'
-    +'.print-btn{position:fixed;top:1rem;right:1rem;padding:.6rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:15px;letter-spacing:.08em;cursor:pointer}'
-    +'@media print{.print-btn{display:none}body{padding:24px 28px}}'
-    +'</style></head><body>'
-    +'<button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">PRINT / PDF</button>'
-
-    // Header
-    +'<div class="hero">'
-    +'<div><div class="brand">Metabolic Rebuild System<em>™</em></div>'
-    +'<div class="brand-sub">Metabolic Rebuild System™ · Intake Assessment</div></div>'
-    +'<div class="client-block">'
-    +'<div class="client-name">'+c.name+'</div>'
-    +'<div class="client-meta">'+c.avatar+' · '+c.level+' · '+c.freq+'</div>'
-    +'<div class="client-meta" style="color:rgba(255,255,255,.4);margin-top:2px">'+new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})+'</div>'
-    +'</div></div>'
-
-    // Intro framing
-    +'<div style="font-size:13px;color:#555;line-height:1.6;margin-bottom:24px">This is your baseline — where you stand today, and where your <strong style="color:#1a1a1a">'+c.avatar+' '+c.level+'</strong> standard says you should be. Every gap below is the roadmap for the next 8 weeks.</div>'
-
-    // PSS hero
-    +pssHero
-
-    // Performance baseline table
-    +perfSection
-
-    // Rings + avatar path
-    +ringSection
-    +avatarSection
-
-    // Structure
-    +structSection
-
-    // Cardio
-    +cardioSection
-
-    // Quote
-    +'<div class="quote">'
-    +'<div class="quote-text">'+(intakeTaglines[c.avatar]||'Built For The Moment™.')+'</div>'
-    +'<div class="quote-attr">— Metabolic Rebuild System™ · '+c.avatar+' · Built For The Moment™</div>'
-    +'</div>'
-
-    // Footer
-    +'<div class="footer-bar"><div>'
-    +'<div class="footer-brand"><em>Metabolic Rebuild System™</em> · Built For The Moment™ · Justin Holmes · Coach Use Only</div>'
-    +'<div class="footer-brand" style="margin-top:3px">Generated '+new Date().toLocaleDateString()+'</div>'
-    +'</div></div>'
-    +'<script>document.fonts.ready.then(()=>{});<\/script>'
-    +'</body></html>';
-
-  const win = window.open('','_blank');
-  if (!win) { alert('Allow pop-ups then try again.'); return; }
-  win.document.write(html);
-  win.document.close();
-}
 
 // ══════════════════════════════════════════════════════════════════
 // CHECKPOINT REPORT — Week 4 / Week 8, in the Intake Report's design
@@ -7390,19 +6560,59 @@ function printLatestReport(clientId) {
   const m = c.measurements || {};
   if (m.intake && m.week8) return printCheckpointReport(c.id, 'week8');
   if (m.intake && m.week4) return printCheckpointReport(c.id, 'week4');
-  return printIntakeReport(c.id);
+  return printCheckpointReport(c.id, 'intake');
 }
+
+// v=98 one-page report style (Week 4/8, Intake, Day 29) — one stylesheet so they can't drift
+const REPORT_V2_CSS = ''
+    + '*{box-sizing:border-box;margin:0;padding:0}'
+    + 'body{font-family:Barlow,sans-serif;background:#fff;color:#1a1a1a;max-width:780px;margin:0 auto;padding:22px 28px}'
+    + '.top{background:#0f0f0c;border-radius:12px;padding:13px 22px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #c9a227}'
+    + '.brand{font-family:Bebas Neue,sans-serif;font-size:24px;letter-spacing:.06em;color:#fff;line-height:1}.brand em{color:#c9a227;font-style:normal}'
+    + '.bsub{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#c9a227;margin-top:4px}'
+    + '.cname{font-family:Bebas Neue,sans-serif;font-size:22px;letter-spacing:.04em;color:#fff;line-height:1;text-align:right}'
+    + '.cmeta{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);text-align:right;margin-top:4px}'
+    + '.row{display:flex;gap:10px;margin-bottom:10px}'
+    + '.card{background:#f8f7f3;border:1px solid #e8e5db;border-radius:12px;padding:10px 14px;min-width:0}'
+    + '.eyebrow{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8a877d;margin-bottom:4px}'
+    + '.big{font-family:Bebas Neue,sans-serif;font-size:42px;line-height:.95;letter-spacing:.01em}'
+    + '.sub{font-size:12px;color:#555;margin-top:3px}.sub strong{color:#1a1a1a}'
+    + '.note{font-size:10px;color:#8a877d;margin-top:5px;line-height:1.4}'
+    + '.sec{display:flex;justify-content:space-between;align-items:baseline;font-family:Bebas Neue,sans-serif;font-size:16px;letter-spacing:.05em;color:#0f0f0c;border-bottom:2px solid #0f0f0c;padding-bottom:2px;margin:2px 0 7px}'
+    + '.sec span{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.14em;color:#8a877d}'
+    + '.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px}'
+    + '.tile{border:1px solid #e8e5db;border-radius:10px;padding:7px 11px;background:#fff}'
+    + '.tlabel{font-family:Barlow Condensed,sans-serif;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#555}'
+    + '.tval{font-family:Bebas Neue,sans-serif;font-size:28px;line-height:1;color:#1a1a1a}.tunit{font-family:Barlow,sans-serif;font-size:11px;color:#aaa;margin-left:1px}'
+    + '.tfrom{font-size:10px;color:#8a877d;margin-top:2px}'
+    + '.tape{display:flex;border:1px solid #e8e5db;border-radius:10px;background:#fff;margin:-3px 0 10px}'
+    + '.tcell{flex:1;padding:6px 11px;border-left:1px solid #f0ede4}.tcell:first-child{border-left:0}'
+    + '.tsmall{font-family:Bebas Neue,sans-serif;font-size:19px;line-height:1.1;color:#1a1a1a}.tsmall span:last-child{font-family:Barlow,sans-serif;font-size:10px}'
+    + '.pill{font-size:8px;font-weight:800;padding:2px 6px;border-radius:5px;white-space:nowrap}'
+    + '.prow{display:flex;align-items:center;gap:12px;padding:3px 0;border-bottom:1px solid #f0ede4}'
+    + '.plabel{font-size:12px;font-weight:700;color:#1a1a1a}.pvals{font-size:11px;color:#555;margin-top:1px}'
+    + '.pst{width:118px;flex-shrink:0;text-align:right;font-size:11px;font-weight:800}'
+    + 'table.mini{width:100%;border-collapse:collapse;margin-top:6px;font-size:11px}table.mini th{font-family:Barlow Condensed,sans-serif;font-size:8px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8a877d;padding:3px 2px;border-bottom:1px solid #d9d5c8}table.mini td{padding:4px 2px;border-bottom:1px solid #f0ede4;color:#333}'
+    + '.close{background:#0f0f0c;border-radius:12px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:16px}'
+    + '.ctext{font-family:Bebas Neue,sans-serif;font-size:19px;letter-spacing:.04em;color:#f2f0e8;line-height:1.15}'
+    + '.csign{font-family:Bebas Neue,sans-serif;font-size:15px;letter-spacing:.06em;color:#c9a227;white-space:nowrap}'
+    + '.foot{display:flex;justify-content:space-between;font-family:Barlow Condensed,sans-serif;font-size:8px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#bbb;margin-top:8px}'
+    + '.print-btn{position:fixed;top:1rem;right:1rem;padding:.6rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:15px;letter-spacing:.08em;cursor:pointer}'
+    + '@page{size:letter;margin:.35in}'
+    + '@media print{.print-btn{display:none}body{padding:0;max-width:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
 
 function printCheckpointReport(clientId, cp) {
   const c = clientId ? (db().clients.find(x=>x.id===clientId)||getClient()) : getClient();
   if (!c) return;
-  cp = cp === 'week8' ? 'week8' : 'week4';
+  // v=98: 'intake' renders the same one-page layout as a baseline (Intake Report)
+  cp = cp === 'week8' ? 'week8' : cp === 'intake' ? 'intake' : 'week4';
+  const isIntake = cp === 'intake';
   const m = c.measurements || {};
   const intake = enrichRecord(m.intake);
-  const cur = enrichRecord(m[cp]);
-  if (!intake || !cur) { alert('This report needs both the intake and the ' + CP_LABELS[cp] + ' measurements.'); return; }
+  const cur = isIntake ? intake : enrichRecord(m[cp]);
+  if (!intake || !cur) { alert(isIntake ? 'Add the intake measurements first.' : 'This report needs both the intake and the ' + CP_LABELS[cp] + ' measurements.'); return; }
   const mid = cp === 'week8' ? enrichRecord(m.week4) : null;   // Week 8 report also shows Week 4
-  const cpShort = cp === 'week8' ? 'Week 8' : 'Week 4';
+  const cpShort = cp === 'week8' ? 'Week 8' : isIntake ? 'Intake' : 'Week 4';
   const gender = c.gender || 'M';
   const goal = String(c.goal || '');
   const goalLoss = /fat loss|weight loss/i.test(goal);
@@ -7410,23 +6620,6 @@ function printCheckpointReport(clientId, cp) {
   const num = v => { const x = parseFloat(v); return isNaN(x) ? null : x; };
   const sysOf = bp => (typeof bp === 'string' && bp.indexOf('/') > 0) ? num(bp.split('/')[0]) : null;
 
-  // dir: 'down' = lower is better, 'up' = higher is better, 'none' = no colour
-  function change(from, to, dir, unit, isBP) {
-    const a = isBP ? sysOf(from) : num(from), b = isBP ? sysOf(to) : num(to);
-    if (a === null || b === null || a === 0) return '<span style="color:#bbb">—</span>';
-    const p = (b - a) / a * 100;
-    const steady = Math.abs(p) < 1;
-    let col = '#888';
-    if (!steady && dir !== 'none') col = ((dir === 'down') === (p < 0)) ? '#1a7a4a' : '#dc2626';
-    const diff = b - a;
-    const shown = isBP ? Math.round(diff) : Math.abs(diff) < 1 ? +diff.toFixed(3)
-      : (Number.isInteger(a) && Number.isInteger(b)) ? diff : diff.toFixed(1);
-    const diffTxt = (diff > 0 ? '+' : '') + shown + (isBP ? ' sys' : unit ? ' ' + unit : '');
-    return '<span style="font-weight:800;color:' + col + '">' + (steady ? 'Steady' : diffTxt) + '</span>'
-      + '<div style="font-size:9px;color:#aaa">' + (p > 0 ? '+' : '') + p.toFixed(1) + '%</div>';
-  }
-  const thCols = '<th>Intake</th>' + (mid ? '<th>Week 4</th>' : '') + '<th>' + cpShort + '</th><th>Change</th>';
-  const cell = (v, u, bold) => '<td style="padding:.55rem .75rem;text-align:center;font-size:14px;font-weight:' + (bold ? '800' : '600') + ';color:' + (v ? '#1a1a1a' : '#bbb') + '">' + (v || '—') + (v && u ? '<span style="font-size:9px;color:#aaa"> ' + u + '</span>' : '') + '</td>';
 
   // ── SCORE HERO — Starting Score → checkpoint score ──
   const pillarDefs = [
@@ -7441,16 +6634,6 @@ function printCheckpointReport(clientId, cp) {
   const compI = avgOf(pssI), compC = avgOf(pssC);
   const delta = (a, b) => (a == null || b == null) ? '' : (b - a === 0 ? '<span style="color:#888">±0</span>'
     : '<span style="color:' + (b > a ? '#1a7a4a' : '#dc2626') + '">' + (b > a ? '▲ +' : '▼ ') + (Math.round((b - a) * 10) / 10) + '</span>');
-  const pillarCards = pillarDefs.map(p => {
-    const a = pssI[p.key], b = pssC[p.key];
-    const col = scoreColor(b);
-    return '<div style="flex:1;background:#f8f7f3;border:1px solid #e8e5db;border-radius:10px;padding:12px 14px;text-align:center">'
-      + '<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;margin-bottom:4px">' + p.label + '</div>'
-      + '<div style="font-family:Bebas Neue,sans-serif;font-size:34px;line-height:1;color:' + (b == null ? '#bbb' : col) + '">' + (b == null ? '—' : b) + '<span style="font-size:14px;color:#aaa">/10</span></div>'
-      + '<div style="font-size:10px;font-weight:700;margin-top:2px">' + (b == null ? '<span style="color:#bbb">No data</span>' : (a == null ? '<span style="color:#aaa">New this checkpoint</span>' : '<span style="color:#888">from ' + a + '</span> ' + delta(a, b))) + '</div>'
-      + '<div style="font-size:8px;color:#aaa;margin-top:4px;line-height:1.3">' + p.sub + '</div>'
-      + '</div>';
-  }).join('');
   // Score gauge: 0–10 dial, red / gold / green zones, needle = today, grey tick = intake.
   function gauge(vNow, vThen) {
     const cx = 130, cy = 128, r = 100;
@@ -7465,46 +6648,9 @@ function printCheckpointReport(clientId, cp) {
     if (vNow != null) { const n = pt(vNow, r - 22); g += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#0f0f0c" stroke-width="4" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="8" fill="#0f0f0c"/><circle cx="' + cx + '" cy="' + cy + '" r="3" fill="#c9a227"/>'; }
     return g + '</svg>';
   }
-  const scoreHero = '<div class="hero-stat" style="flex-direction:column;align-items:stretch;gap:14px">'
-    + '<div style="display:flex;align-items:center;gap:22px">'
-    + '<div style="flex:0 0 260px;text-align:center">' + gauge(compC, compI)
-      + '<div class="hero-number" style="margin-top:-4px;color:' + (compC == null ? '#bbb' : scoreColor(compC)) + '">' + (compC == null ? '—' : compC) + '<span style="font-size:22px;color:#aaa">/10</span></div></div>'
-    + '<div class="hero-label"><strong>Your ' + cpShort + ' Score ' + (compI != null && compC != null ? delta(compI, compC) : '') + '</strong>'
-    + 'Same scoring system as your intake, so the numbers compare directly: from your Starting Score of <strong style="display:inline;font-size:13px">'
-    + (compI == null ? '—' : compI) + '</strong> to <strong style="display:inline;font-size:13px">' + (compC == null ? '—' : compC) + '</strong> today. '
-    + '<span style="color:#888">The grey mark on the dial is where you started.</span></div>'
-    + '</div>'
-    + '<div style="display:flex;gap:8px">' + pillarCards + '</div>'
-    + '</div>';
 
   // ── PERFORMANCE — intake → checkpoint, vs the avatar standard ──
   const grad = assessGraduation(c, cur);
-  const PERF = [
-    {key:'kbdl',   label:'KB Deadlift', unit:'reps', lower:false},
-    {key:'pushups',label:'Push-Ups',    unit:'reps', lower:false},
-    {key:'plank',  label:'Plank Hold',  unit:'sec',  lower:false},
-    {key:'row',    label:'500m Row',    unit:'sec',  lower:true },
-  ];
-  const perfRows = PERF.map(f => {
-    const iv = intake[f.key], mv = mid && mid[f.key], cv = cur[f.key];
-    if (!iv && !cv) return '';
-    const mx = grad && grad.metrics && grad.metrics[f.key];
-    let stdCell = '<span style="color:#bbb">—</span>';
-    if (mx && cv && !isNaN(mx.val)) {
-      if (mx.passed) stdCell = '<span style="font-size:11px;font-weight:800;color:#1a7a4a">✓ MET</span>';
-      else { const gap = f.lower ? Math.round(mx.val - mx.target) : Math.round(mx.target - mx.val);
-        stdCell = '<span style="font-size:11px;font-weight:800;color:#c9a227">' + (f.lower ? gap + ' sec to cut' : gap + ' ' + f.unit + ' to go') + '</span>'; }
-      stdCell += '<div style="font-size:9px;color:#aaa">target ' + mx.target + ' ' + f.unit + '</div>';
-    }
-    let lbl = f.label;
-    if (f.key === 'pushups' && intake.putype === 'Knee' && cur.putype === 'Full') lbl += ' <span style="font-size:9px;color:#1a7a4a;font-weight:800">KNEE → FULL</span>';
-    return '<tr style="border-bottom:1px solid #f0ede4">'
-      + '<td style="padding:.55rem .75rem;font-size:12px;color:#555;font-weight:500">' + lbl + '</td>'
-      + cell(iv, f.unit) + (mid ? cell(mv, f.unit) : '') + cell(cv, f.unit, true)
-      + '<td style="padding:.55rem .75rem;text-align:center">' + change(iv, cv, f.lower ? 'down' : 'up', f.key === 'row' || f.key === 'plank' ? 'sec' : '') + '</td>'
-      + '<td style="padding:.55rem .75rem;text-align:center">' + stdCell + '</td>'
-      + '</tr>';
-  }).join('');
   // Combine-style bars: 0–125% of the avatar standard, red / gold / green
   // zones, dashed line = standard, hollow dot = intake, solid dot = today.
   const pctOfStd = (k, v) => {
@@ -7531,153 +6677,9 @@ function printCheckpointReport(clientId, cp) {
       + '<text x="' + X(pC) + '" y="9" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-size="10" font-weight="700" fill="' + zone(pC) + '">' + Math.round(pC * 100) + '%</text>';
     return g + '</svg>';
   }
-  const perfCards = PERF.map(f => {
-    const iv = intake[f.key], cv = cur[f.key];
-    if (!iv && !cv) return '';
-    const mx = grad && grad.metrics && grad.metrics[f.key];
-    let status = '<span style="color:#bbb">—</span>';
-    if (mx && cv && !isNaN(mx.val)) {
-      if (mx.passed) status = '<span style="font-size:11px;font-weight:800;color:#1a7a4a">✓ STANDARD MET</span>';
-      else { const gap = f.lower ? Math.round(mx.val - mx.target) : Math.round(mx.target - mx.val);
-        status = '<span style="font-size:11px;font-weight:800;color:#c9a227">' + (f.lower ? gap + ' sec to cut' : gap + ' ' + f.unit + ' to go') + '</span>'; }
-    }
-    let lbl = f.label;
-    if (f.key === 'pushups' && intake.putype === 'Knee' && cur.putype === 'Full') lbl += ' <span style="font-size:9px;color:#1a7a4a;font-weight:800">KNEE → FULL</span>';
-    return '<div style="display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid #f0ede4">'
-      + '<div style="flex:0 0 170px">'
-        + '<div style="font-size:12px;font-weight:700;color:#1a1a1a">' + lbl + '</div>'
-        + '<div style="font-size:12px;color:#555;margin-top:2px">' + (iv || '—') + ' → <strong style="color:#1a1a1a;font-size:15px">' + (cv || '—') + '</strong> <span style="font-size:9px;color:#aaa">' + f.unit + '</span></div>'
-        + '<div style="margin-top:1px">' + change(iv, cv, f.lower ? 'down' : 'up', f.key === 'row' || f.key === 'plank' ? 'sec' : '') + '</div>'
-      + '</div>'
-      + '<div style="flex:1;min-width:0">' + combineBar(f.key, iv, cv)
-        + '<div style="display:flex;justify-content:space-between;font-family:Barlow Condensed,sans-serif;font-size:8px;font-weight:700;letter-spacing:.1em;color:#aaa;margin-top:2px"><span>0%</span><span>STANDARD ' + (mx ? mx.target + ' ' + f.unit : '') + '</span><span>125%</span></div></div>'
-      + '<div style="flex:0 0 118px;text-align:right;white-space:nowrap">' + status + '</div>'
-      + '</div>';
-  }).join('');
-  const perfSection = perfCards ? (
-    '<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-    + '<span>PERFORMANCE — INTAKE → ' + cpShort.toUpperCase() + '</span>'
-    + '<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">% OF YOUR ' + String(c.avatar||'').toUpperCase() + ' · ' + String(c.level||'').toUpperCase() + ' STANDARD</span></div>'
-    + '<div style="margin-bottom:6px">' + perfCards + '</div>'
-    + '<div style="font-size:10px;color:#888;margin-bottom:26px">○ Intake &nbsp;●&nbsp;' + cpShort + ' &nbsp;┆ Standard &nbsp;· &nbsp;<span style="color:#dc2626">red</span> under 60% · <span style="color:#c9a227">gold</span> 60–99% · <span style="color:#1a7a4a">green</span> standard met</div>'
-  ) : '';
 
-  // ── ATHLETIC PROFILE — radar: tests as % of standard, pillars as /10 ──
-  const axes = [
-    {k:'kbdl', label:'KB DEADLIFT', i:pctOfStd('kbdl', intake.kbdl), c:pctOfStd('kbdl', cur.kbdl)},
-    {k:'pushups', label:'PUSH-UPS', i:pctOfStd('pushups', intake.pushups), c:pctOfStd('pushups', cur.pushups)},
-    {k:'plank', label:'PLANK', i:pctOfStd('plank', intake.plank), c:pctOfStd('plank', cur.plank)},
-    {k:'row', label:'500M ROW', i:pctOfStd('row', intake.row), c:pctOfStd('row', cur.row)},
-    {k:'struct', label:'STRUCTURE', i:pssI.structScore != null ? pssI.structScore / 10 : null, c:pssC.structScore != null ? pssC.structScore / 10 : null},
-    {k:'cardio', label:'CARDIO', i:pssI.cardioScore != null ? pssI.cardioScore / 10 : null, c:pssC.cardioScore != null ? pssC.cardioScore / 10 : null},
-  ].filter(a => a.c !== null);
-  let profileSection = '';
-  if (axes.length >= 3) {
-    const cx = 206, cy = 150, R = 100, N = axes.length, MAXV = 1.25;
-    const P = (idx, v) => { const t = -Math.PI / 2 + idx * 2 * Math.PI / N, rr = R * Math.max(0, Math.min(MAXV, v || 0)) / MAXV; return [cx + rr * Math.cos(t), cy + rr * Math.sin(t)]; };
-    const poly = (vals, attrs) => '<polygon points="' + vals.map((v, idx) => P(idx, v).map(n => n.toFixed(1)).join(',')).join(' ') + '" ' + attrs + '/>';
-    let g = '<svg viewBox="0 0 412 300" width="380" height="277" style="display:block;overflow:visible">';
-    const labels = [];
-    [0.25, 0.5, 0.75, 1.25].forEach(v => { g += poly(axes.map(() => v), 'fill="none" stroke="#e8e5db" stroke-width="1"'); });
-    g += poly(axes.map(() => 1), 'fill="none" stroke="#c9a227" stroke-width="1.5" stroke-dasharray="4 3"');
-    axes.forEach((a, idx) => { const e = P(idx, MAXV); g += '<line x1="' + cx + '" y1="' + cy + '" x2="' + e[0].toFixed(1) + '" y2="' + e[1].toFixed(1) + '" stroke="#e8e5db"/>';
-      const t = -Math.PI / 2 + idx * 2 * Math.PI / N, lr = R + 26, lx = cx + lr * Math.cos(t), ly = cy + lr * Math.sin(t);
-      const anchor = Math.abs(Math.cos(t)) < 0.3 ? 'middle' : Math.cos(t) > 0 ? 'start' : 'end';
-      labels.push('<text x="' + lx.toFixed(1) + '" y="' + (ly + 3).toFixed(1) + '" text-anchor="' + anchor + '" font-family="Barlow Condensed,sans-serif" font-size="10" font-weight="700" letter-spacing=".08em" fill="#333" stroke="#fff" stroke-width="3" paint-order="stroke">' + a.label + ' <tspan fill="#c9a227">' + (a.k === 'struct' || a.k === 'cardio' ? Math.round(a.c * 100) / 10 + '/10' : Math.round(a.c * 100) + '%') + '</tspan></text>'); });
-    if (axes.every(a => a.i !== null)) g += poly(axes.map(a => a.i), 'fill="none" stroke="#999" stroke-width="1.5" stroke-dasharray="3 3"');
-    g += poly(axes.map(a => a.c), 'fill="rgba(201,162,39,.28)" stroke="#c9a227" stroke-width="2.5" stroke-linejoin="round"');
-    axes.forEach((a, idx) => { const d = P(idx, a.c); g += '<circle cx="' + d[0].toFixed(1) + '" cy="' + d[1].toFixed(1) + '" r="3.5" fill="#c9a227" stroke="#fff" stroke-width="1.5"/>'; });
-    g += labels.join('') + '</svg>';
-    // Scouting summary: biggest gain, standards met, consistency
-    let best = null;
-    PERF.forEach(f => { const a = num(intake[f.key]), b = num(cur[f.key]); if (a && b) { const p = (f.lower ? (a - b) : (b - a)) / a * 100; if (p > 0 && (!best || p > best.p)) best = {f, p, a, b}; } });
-    const metN = grad && grad.metrics ? ['kbdl','pushups','plank','row'].filter(k => cur[k] && grad.metrics[k].passed).length : 0;
-    const cd0 = computeComplianceDetail(c);
-    const stat = (big, small, col) => '<div style="padding:10px 0;border-bottom:1px solid #e8e5db"><div style="font-family:Bebas Neue,sans-serif;font-size:30px;line-height:1;color:' + (col || '#1a1a1a') + '">' + big + '</div><div style="font-size:11px;color:#666;margin-top:2px">' + small + '</div></div>';
-    profileSection = '<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-      + '<span>ATHLETIC PROFILE</span>'
-      + '<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">INTAKE vs ' + cpShort.toUpperCase() + ' · DASHED RING = YOUR STANDARD</span></div>'
-      + '<div style="display:flex;align-items:center;gap:20px;margin-bottom:26px">'
-      + '<div style="flex:0 0 380px">' + g
-        + '<div style="font-size:10px;color:#888;text-align:center;margin-top:-4px"><span style="color:#999">┄ Intake</span> &nbsp; <span style="color:#c9a227;font-weight:800">■ ' + cpShort + '</span> &nbsp; <span style="color:#c9a227">┆ Standard</span></div></div>'
-      + '<div style="flex:1">'
-        + (best ? stat('+' + best.p.toFixed(0) + '%', '<strong>' + best.f.label + '</strong> — biggest gain (' + best.a + ' → ' + best.b + ' ' + best.f.unit + ')', '#c9a227') : '')
-        + stat(metN + ' / 4', 'avatar standards met', metN === 4 ? '#1a7a4a' : '#1a1a1a')
-        + (cd0 ? stat(cd0.pct + '%', 'training consistency · ' + cd0.done + ' of ' + cd0.scheduled + ' sessions', cd0.pct >= 80 ? '#1a7a4a' : cd0.pct >= 60 ? '#c9a227' : '#dc2626') : '')
-      + '</div></div>';
-  }
-
-  // ── AVATAR STANDARD — verdict + path to next level (bars above show each test) ──
-  // Same standards (MRS_STANDARDS / MRS_PROGRESSION) and visuals as the
-  // Intake Report, using the checkpoint numbers.
-  const _std = (MRS_STANDARDS[c.avatar] && MRS_STANDARDS[c.avatar][c.level]) || null;
-  let standardSection = '';
-  if (_std && grad && grad.metrics) {
-    const names = {kbdl:'KB Deadlift', pushups:'Push-Ups', plank:'Plank Hold', row:'500m Row'};
-    const units = {kbdl:'reps', pushups:'reps', plank:'sec', row:'sec'};
-    const keys = ['kbdl','pushups','plank','row'];
-    const tested = keys.filter(k => cur[k]);
-    const met = tested.filter(k => grad.metrics[k].passed);
-    const togo = tested.filter(k => !grad.metrics[k].passed).map(k => {
-      const mx = grad.metrics[k];
-      if (k === 'pushups' && mx.formRequired === 'full' && !/full/i.test(cur.putype || '')) return names[k] + ' (full push-ups required)';
-      const gap = k === 'row' ? Math.round(mx.val - mx.target) : Math.round(mx.target - mx.val);
-      return names[k] + ' (' + gap + ' ' + units[k] + (k === 'row' ? ' to cut' : ' to go') + ')';
-    });
-    const prog = MRS_PROGRESSION[c.avatar] && MRS_PROGRESSION[c.avatar][c.level];
-    const nextName = !prog ? null : prog.next === 'complete' ? 'Elite Maintenance'
-      : prog.next === 'options' ? (prog.options || []).join(' or ') + (prog.nextLevel ? ' ' + prog.nextLevel : '')
-      : prog.next + ' ' + (prog.nextLevel || '');
-    const allMet = grad.passed && tested.length === keys.length;
-    const verdict = allMet
-      ? '<div style="padding:12px 16px;background:#1a7a4a14;border:1px solid #1a7a4a55;border-radius:10px;margin-bottom:16px;font-size:13px;color:#1a1a1a"><strong style="color:#1a7a4a">✓ All 4 standards met.</strong> ' + (nextName ? 'Ready to move up to <strong>' + nextName + '</strong>.' : '') + '</div>'
-      : '<div style="padding:12px 16px;background:#c9a22714;border:1px solid #c9a22755;border-radius:10px;margin-bottom:16px;font-size:13px;color:#1a1a1a"><strong style="color:#c9a227">' + met.length + ' of ' + keys.length + ' standards met.</strong> '
-        + (togo.length ? 'Still to go: ' + togo.join(' · ') + '.' : '') + (tested.length < keys.length ? ' ' + (keys.length - tested.length) + ' not tested this checkpoint.' : '')
-        + (nextName ? ' Meet all four to move up to <strong>' + nextName + '</strong>.' : '') + '</div>';
-    // Avatar progression track (same logic as the Intake / Progress reports)
-    const track = [];
-    let av = c.avatar, lv = c.level || 'Beginner';
-    const levels = ['Beginner','Intermediate','Advanced'];
-    track.push({avatar:av, level:lv, current:true});
-    for (let steps = 0; steps < 12; steps++) {
-      const pr = MRS_PROGRESSION[av] && MRS_PROGRESSION[av][lv];
-      if (!pr) break;
-      if (pr.next === 'complete') { track.push({avatar:'Elite Maintenance', level:'', current:false}); break; }
-      if (pr.next === 'options') { (pr.options || []).forEach(opt => track.push({avatar:opt, level:pr.nextLevel || 'Beginner', current:false, fork:true})); break; }
-      const nextAv = pr.next, nextLv = pr.nextLevel || 'Beginner';
-      if (nextAv === av && levels.indexOf(nextLv) <= levels.indexOf(lv)) break;
-      track.push({avatar:nextAv, level:nextLv, current:false});
-      av = nextAv; lv = nextLv;
-      if (nextAv !== c.avatar) break;
-    }
-    const dots = track.map((st, i) => {
-      const dotColor = st.current ? '#c9a227' : st.fork ? '#a855f7' : '#ddd';
-      const nameColor = st.current ? '#1a1a1a' : st.fork ? '#a855f7' : '#bbb';
-      return '<div style="display:flex;flex-direction:column;align-items:center;flex:1;position:relative">'
-        + (i < track.length - 1 ? '<div style="position:absolute;top:6px;left:50%;right:-50%;height:2px;background:#e8e5db;z-index:0"></div>' : '')
-        + '<div style="width:14px;height:14px;border-radius:50%;background:' + dotColor + ';position:relative;z-index:1' + (st.current ? ';box-shadow:0 0 0 3px #fff,0 0 0 5px #c9a227' : '') + '"></div>'
-        + '<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:' + (st.current ? '700' : '400') + ';letter-spacing:.06em;text-transform:uppercase;color:' + nameColor + ';margin-top:5px;text-align:center;line-height:1.3">' + (st.level ? st.avatar + ' ' + st.level : st.avatar) + '</div>'
-        + (st.current ? '<div style="font-size:8px;font-weight:700;color:#c9a227;margin-top:2px">YOU ARE HERE</div>' : '')
-        + ((!st.current && i === 1 && !st.fork) ? '<div style="font-size:8px;color:#888;margin-top:2px">NEXT</div>' : '')
-        + (st.fork ? '<div style="font-size:8px;color:#a855f7;margin-top:2px">OPTION</div>' : '')
-        + '</div>';
-    }).join('');
-    standardSection = '<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-      + '<span>YOUR ' + String(c.avatar).toUpperCase() + ' ' + String(c.level || '').toUpperCase() + ' STANDARD</span>'
-      + '<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">PATH TO NEXT LEVEL</span></div>'
-      + verdict
-      + '<div style="margin-bottom:24px;padding:14px 16px;background:#f8f7f3;border-radius:10px;border:1px solid #e8e5db"><div style="display:flex;align-items:flex-start">' + dots + '</div></div>';
-  }
 
   // ── BODY COMPOSITION — intake → checkpoint ──
-  const BODY = [
-    {k:'weight', label:'Body Weight',     u:'lbs', dir: goalLoss ? 'down' : goalGain ? 'up' : 'none'},
-    {k:'waist',  label:'Waist',           u:'in',  dir:'down'},
-    {k:'hips',   label:'Hips',            u:'in',  dir: goalLoss ? 'down' : 'none'},
-    {k:'whr',    label:'Waist-Hip Ratio', u:'',    dir:'down'},
-    {k:'bodyfat',label:'Body Fat',        u:'%',   dir:'down', du:'pts'},
-    {k:'smm',    label:'Muscle Mass',     u:'lbs', dir:'up'},
-  ];
   function whrClinical(whr) {
     const w = num(whr); if (w === null) return null;
     const healthy = gender==='F'?0.80:0.90, moderate = gender==='F'?0.85:0.95;
@@ -7688,34 +6690,6 @@ function printCheckpointReport(clientId, cp) {
     const fit = gender==='F'?24:17, ok = gender==='F'?31:24;
     return b<=fit ? {label:'Fitness / Athletic', color:'#1a7a4a'} : b<=ok ? {label:'Acceptable', color:'#c9a227'} : {label:'Above Range', color:'#dc2626'};
   }
-  const tag = cls => cls ? ' <span style="padding:2px 7px;background:' + cls.color + '22;border-radius:5px;font-size:9px;font-weight:700;color:' + cls.color + '">' + cls.label + '</span>' : '';
-  // Mini dumbbell: intake dot at centre, today's dot moved by % change (±5% = edge).
-  function trend(from, to, dir) {
-    const a = num(from), b = num(to);
-    if (a === null || b === null || a === 0) return '';
-    const p = (b - a) / a * 100, steady = Math.abs(p) < 1;
-    const col = steady || dir === 'none' ? '#999' : ((dir === 'down') === (p < 0)) ? '#1a7a4a' : '#dc2626';
-    const x2 = 45 + Math.max(-1, Math.min(1, p / 5)) * 38;
-    return '<svg viewBox="0 0 90 18" width="90" height="18"><line x1="7" y1="9" x2="83" y2="9" stroke="#eee" stroke-width="2"/>'
-      + '<line x1="45" y1="9" x2="' + x2.toFixed(1) + '" y2="9" stroke="' + col + '" stroke-width="3"/>'
-      + '<circle cx="45" cy="9" r="4" fill="#fff" stroke="#999" stroke-width="1.5"/><circle cx="' + x2.toFixed(1) + '" cy="9" r="5" fill="' + col + '"/></svg>';
-  }
-  const bodyRows = BODY.map(f => {
-    const iv = intake[f.k], mv = mid && mid[f.k], cv = cur[f.k];
-    if (!iv && !cv) return '';
-    const cls = f.k === 'whr' ? whrClinical(cv) : f.k === 'bodyfat' ? bfClinical(cv) : null;
-    return '<tr style="border-bottom:1px solid #f0ede4">'
-      + '<td style="padding:.55rem .75rem;font-size:12px;color:#555;font-weight:500">' + f.label + tag(cls) + '</td>'
-      + cell(iv, f.u) + (mid ? cell(mv, f.u) : '') + cell(cv, f.u, true)
-      + '<td style="padding:.55rem .75rem;text-align:center">' + change(iv, cv, f.dir, f.du || f.u) + '</td>'
-      + '<td style="padding:.55rem .25rem;text-align:center">' + trend(iv, cv, f.dir) + '</td></tr>';
-  }).join('');
-  const bodySection = bodyRows ? (
-    '<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-    + '<span>BODY COMPOSITION — INTAKE → ' + cpShort.toUpperCase() + '</span>'
-    + '<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">WHO · ACSM RANGES</span></div>'
-    + '<table><thead><tr><th>Measure</th>' + thCols + '<th>Trend</th></tr></thead><tbody>' + bodyRows + '</tbody></table>'
-  ) : '';
 
   // ── CARDIOVASCULAR — intake → checkpoint ──
   function rhrClass(bpm) { const r = num(bpm); if (r === null) return null;
@@ -7726,42 +6700,18 @@ function printCheckpointReport(clientId, cp) {
     const sys = parseFloat(parts[0]), dia = parseFloat(parts[1]); if (isNaN(sys)||isNaN(dia)) return null;
     if (sys < 120 && dia < 80) return {label:'Normal', color:'#1a7a4a'}; if (sys < 130 && dia < 80) return {label:'Elevated', color:'#c9a227'};
     if (sys < 140 || dia < 90) return {label:'Stage 1 HTN', color:'#f97316'}; return {label:'Stage 2 HTN — Refer to physician', color:'#dc2626'}; }
-  const hasCardio = intake.rhr || intake.bp || cur.rhr || cur.bp || (mid && (mid.rhr || mid.bp));
-  const cardioSection = hasCardio ? (
-    '<div class="section-title" style="display:flex;justify-content:space-between;align-items:baseline">'
-    + '<span>CARDIOVASCULAR — INTAKE → ' + cpShort.toUpperCase() + '</span>'
-    + '<span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.15em;color:#888">AHA/ACC RANGES</span></div>'
-    + '<table><thead><tr><th>Measure</th>' + thCols + '</tr></thead><tbody>'
-    + '<tr style="border-bottom:1px solid #f0ede4"><td style="padding:.55rem .75rem;font-size:12px;color:#555;font-weight:500">Resting Heart Rate' + tag(rhrClass(cur.rhr)) + '</td>'
-      + cell(intake.rhr, 'bpm') + (mid ? cell(mid.rhr, 'bpm') : '') + cell(cur.rhr, 'bpm', true) + '<td style="padding:.55rem .75rem;text-align:center">' + change(intake.rhr, cur.rhr, 'down', 'bpm') + '</td></tr>'
-    + '<tr style="border-bottom:1px solid #f0ede4"><td style="padding:.55rem .75rem;font-size:12px;color:#555;font-weight:500">Blood Pressure' + tag(bpClass(cur.bp)) + '</td>'
-      + cell(intake.bp, '') + (mid ? cell(mid.bp, '') : '') + cell(cur.bp, '', true) + '<td style="padding:.55rem .75rem;text-align:center">' + change(intake.bp, cur.bp, 'down', '', true) + '</td></tr>'
-    + '</tbody></table>'
-  ) : '<div style="font-size:11px;color:#aaa;font-style:italic;margin:-12px 0 24px">Resting heart rate and blood pressure weren\'t recorded — add them at the next checkpoint to track heart health.</div>';
 
   // ── COMPLIANCE — one count for the % and the sessions line ──
   const cd = computeComplianceDetail(c);
-  const compSection = cd ? (
-    '<div class="section-title">TRAINING CONSISTENCY</div>'
-    + '<div style="display:flex;align-items:center;gap:16px;margin-bottom:24px">'
-    + '<div style="font-family:Bebas Neue,sans-serif;font-size:42px;color:' + (cd.pct>=80?'#1a7a4a':cd.pct>=60?'#c9a227':'#dc2626') + ';line-height:1">' + cd.pct + '%</div>'
-    + '<div><div style="font-size:13px;font-weight:600;color:#1a1a1a">' + cd.done + ' of ' + cd.scheduled + ' sessions completed</div>'
-    + '<div style="font-size:11px;color:#888">Program weeks 1–' + cd.weeksCounted + ' · ' + cd.freq + 'x/week'
-      + (cd.inProgressWeek ? ' · week ' + cd.inProgressWeek + ' in progress (' + cd.inProgressDone + ' of ' + cd.freq + ' so far), counted once finished' : '') + '</div>'
-    + '<div style="font-size:11px;color:#888">Workout details (weights, reps or notes) logged on ' + cd.logged + ' of ' + cd.done + ' sessions</div>'
-    + '</div>'
-    + '<div style="margin-left:auto;display:flex;flex-direction:column;gap:5px">'
-    + (cd.weeks || []).map(w => '<div style="display:flex;align-items:center;gap:6px"><span style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.1em;color:#888;width:34px">WK ' + w.week + '</span>'
-        + Array.from({length: cd.freq}, (_, k) => k < w.done
-            ? '<span style="width:14px;height:14px;border-radius:50%;background:#1a7a4a;display:inline-block"></span>'
-            : w.inProgress ? '<span style="width:14px;height:14px;border-radius:50%;border:2px dashed #ccc;display:inline-block;box-sizing:border-box"></span>'
-            : '<span style="width:14px;height:14px;border-radius:50%;border:2px solid #dc2626;display:inline-block;box-sizing:border-box"></span>').join('')
-        + (w.inProgress ? '<span style="font-size:9px;color:#aaa">in progress</span>' : '') + '</div>').join('')
-    + '<div style="font-size:9px;color:#aaa;margin-top:2px"><span style="color:#1a7a4a">●</span> done &nbsp;<span style="color:#dc2626">○</span> missed</div>'
-    + '</div></div>'
-  ) : '';
 
-  const taglines = {
+  const taglines = isIntake ? {
+    Comeback:"You've done hard before. This is the map back.",
+    Workhorse:"Here's the work — and exactly where it points.",
+    'Built Different':"This is the baseline. Now we build.",
+    OG:"Strong start. Here's the standard to chase.",
+    Builder:"Every number here is the standard to beat.",
+    Apex:"This is your starting line. The bar is set."
+  } : {
     Comeback:"You had it before. You proved it again.",
     Workhorse:"The work had a direction. The results speak.",
     'Built Different':"You're not just losing weight. You're building something.",
@@ -7769,69 +6719,192 @@ function printCheckpointReport(clientId, cp) {
     Builder:"The system worked. The numbers prove it.",
     Apex:"That's what separating looks like on paper."
   };
-  const intro = cp === 'week8'
-    ? 'Eight weeks. Here is the full story — intake, Week 4 and today — measured with the same tests and the same score.'
-    : 'Four weeks in. Same tests, same scoring as your intake — here is exactly what changed, and how close you are to your <strong style="color:#1a1a1a">' + c.avatar + ' ' + c.level + '</strong> standard.';
 
+  // ══ ONE-PAGE STORY (v=98, Dec 15 — Justin: one page, more pop, better analytics,
+  // subtle graphs, no progress web). Reads top to bottom: the headline result →
+  // the body proof → performance vs the standard → consistency + the next rung.
+  const fmtD = d => new Date(d || Date.now()).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+  const rungNow = (MRS_RUNG[c.avatar] || {})[c.level] || null;
+  const GOOD = '#1a7a4a', BAD = '#dc2626', GOLD = '#c9a227', INK = '#1a1a1a', DIM = '#8a877d';
+  const pctCh = (a, b) => (a === null || b === null || a === 0) ? null : (b - a) / a * 100;
+  const goodWay = (dir, p) => dir === 'none' || p === null || Math.abs(p) < 1 ? null : ((dir === 'down') === (p < 0));
+  const sgn = (x, d) => { const r = Math.round(x * (d || 1)) / (d || 1); return (r > 0 ? '+' : r < 0 ? '−' : '±') + Math.abs(r); };
+  // tiny trend line through intake → (week 4) → today; only the last dot carries colour
+  function spark(vals, dir) {
+    const pts = vals.map(num).filter(v => v !== null); if (pts.length < 2) return '';
+    const W = 84, H = 26, lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
+    const xy = pts.map((v, i) => [4 + i * (W - 8) / (pts.length - 1), H - 5 - (v - lo) / span * (H - 10)]);
+    const ok = goodWay(dir, pctCh(pts[0], pts[pts.length - 1]));
+    const col = ok === null ? '#9a978d' : ok ? GOOD : BAD, last = xy[xy.length - 1];
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" style="display:block">'
+      + '<polyline points="' + xy.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '" fill="none" stroke="#cfccc2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
+      + xy.slice(0, -1).map(p => '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.5" fill="#fff" stroke="#b5b2a8" stroke-width="1.5"/>').join('')
+      + '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="4" fill="' + col + '" stroke="#fff" stroke-width="2"/></svg>';
+  }
+  // ── 1. HEADLINE — the biggest body change in the right direction for the goal
+  const HEADS = [
+    {k:'waist',   label:'Waist',              u:'″',    dir:'down', d:2},
+    {k:'bodyfat', label:'Body fat',           u:' pts', dir:'down', d:10},
+    {k:'weight',  label:'Body weight',        u:' lbs', dir: goalLoss ? 'down' : goalGain ? 'up' : 'none', d:10},
+    {k:'smm',     label:'Muscle',             u:' lbs', dir:'up', d:10},
+    {k:'rhr',     label:'Resting heart rate', u:' bpm', dir:'down', d:1},
+  ].map(h => { const a = num(intake[h.k]), b = num(cur[h.k]), p = pctCh(a, b); return Object.assign({a, b, p, ok: goodWay(h.dir, p)}, h); })
+   .filter(h => h.ok);   // fixed priority (Justin: waist leads), not the biggest percentage
+  const head = HEADS[0] || null;
+  let heroHeadI = '', heroPerfI = '';
+  const PERFK = [
+    {k:'kbdl', label:'KB Deadlift', u:'reps', lower:false}, {k:'pushups', label:'Push-Ups', u:'reps', lower:false},
+    {k:'plank', label:'Plank', u:'sec', lower:false}, {k:'row', label:'500m Row', u:'sec', lower:true}];
+  const pbest = PERFK.map(f => { const a = num(intake[f.k]), b = num(cur[f.k]); let p = pctCh(a, b); if (p !== null && f.lower) p = -p; return Object.assign({a, b, p}, f); })
+    .filter(f => f.p !== null && f.p >= 1).sort((x, y) => y.p - x.p)[0] || null;
+  const card = (inner, extra) => '<div class="card"' + (extra ? ' style="' + extra + '"' : '') + '>' + inner + '</div>';
+  const eyebrow = t => '<div class="eyebrow">' + t + '</div>';
+  const heroHead = head
+    ? card(eyebrow('Headline result') + '<div class="big" style="color:' + GOLD + '">' + sgn(head.b - head.a, head.d) + head.u + '</div>'
+        + '<div class="sub"><strong>' + head.label + '</strong> · ' + head.a + ' → ' + head.b + ' <span style="color:' + GOOD + ';font-weight:700">' + sgn(head.p, 10) + '%</span></div>'
+        + (HEADS[1] ? '<div class="note">Also: ' + HEADS.slice(1, 3).map(h => h.label.toLowerCase() + ' ' + sgn(h.b - h.a, h.d) + h.u).join(' · ') + '</div>' : ''), 'flex:1.25')
+    : card(eyebrow('Headline result') + '<div class="big" style="color:#bbb">—</div><div class="sub">Body measures not recorded at both checkpoints.</div>', 'flex:1.25');
+  const heroPerf = pbest
+    ? card(eyebrow('Biggest strength gain') + '<div class="big" style="color:' + INK + '">+' + Math.round(pbest.p) + '%</div>'
+        + '<div class="sub"><strong>' + pbest.label + '</strong> · ' + pbest.a + ' → ' + pbest.b + ' ' + pbest.u + '</div>'
+        + (pbest.k === 'pushups' && intake.putype === 'Knee' && cur.putype === 'Full' ? '<div class="note" style="color:' + GOOD + ';font-weight:700">Knee → full push-ups</div>' : ''), 'flex:1')
+    : card(eyebrow('Biggest strength gain') + '<div class="big" style="color:#bbb">—</div><div class="sub">Tests not recorded at both checkpoints.</div>', 'flex:1');
+  if (isIntake) {
+    const g0 = assessGraduation(c, intake);
+    const metN = g0 && g0.metrics ? PERFK.filter(f => intake[f.k] && g0.metrics[f.k].passed).length : 0;
+    const rk = (MRS_RUNG[c.avatar] || {})[c.level];
+    heroHeadI = card(eyebrow('Your rank') + '<div class="big" style="color:' + GOLD + '">' + (rk ? 'Rank ' + rk : '—') + '<span style="font-size:20px;color:#aaa"> of 12</span></div>'
+      + '<div class="sub"><strong>' + c.avatar + ' · ' + c.level + '</strong></div><div class="note">' + metN + ' of 4 standards met today · meet all 4 to move up</div>', 'flex:1.1');
+    const gaps = g0 && g0.metrics ? PERFK.filter(f => intake[f.k] && !g0.metrics[f.k].passed).map(f => { const mx = g0.metrics[f.k]; return {f, mx, r: f.lower ? mx.target / mx.val : mx.val / mx.target}; }).sort((x, y) => x.r - y.r) : [];
+    const gp = gaps[0];
+    heroPerfI = gp ? card(eyebrow('First target') + '<div class="big" style="color:' + INK + '">' + (gp.f.lower ? '−' + Math.round(gp.mx.val - gp.mx.target) + ' s' : '+' + Math.round(gp.mx.target - gp.mx.val)) + '</div>'
+        + '<div class="sub"><strong>' + gp.f.label + '</strong> · ' + gp.mx.val + ' now → ' + gp.mx.target + ' ' + gp.f.u + '</div><div class="note">The biggest gap to your standard, so it gets the most work.</div>', 'flex:1')
+      : card(eyebrow('First target') + '<div class="big" style="color:' + GOOD + '">✓</div><div class="sub">Every test already meets this rank.</div>', 'flex:1');
+  }
+  const scoreSmall = compC == null ? '' : '<div style="width:150px;margin:-6px auto -10px">' + gauge(compC, isIntake ? null : compI).replace('width="260" height="140"', 'width="150" height="81"') + '</div>';
+  const heroScore = card(eyebrow(isIntake ? 'Starting score' : cpShort + ' score') + scoreSmall
+      + '<div style="text-align:center"><span class="big" style="font-size:38px;color:' + (compC == null ? '#bbb' : scoreColor(compC)) + '">' + (compC == null ? '—' : compC) + '</span><span style="font-size:13px;color:#aaa">/10</span>'
+      + (!isIntake && compI != null && compC != null ? ' <span style="font-size:12px;font-weight:800">' + delta(compI, compC) + '</span>' : '') + '</div>'
+      + '<div class="note" style="text-align:center">' + (isIntake ? 'Every retest is measured against this' : 'Started at ' + (compI == null ? '—' : compI) + ' · same test, same score') + '</div>', 'flex:.95');
+  // ── 2. THE BODY — six tiles, each with its own trend line
+  const TILES = [
+    {k:'weight',  label:'Body weight', u:'lbs', dir: goalLoss ? 'down' : goalGain ? 'up' : 'none', d:10},
+    {k:'waist',   label:'Waist',       u:'in',  dir:'down', d:10, cls: whrClinical(cur.whr), clsName:'WHR'},
+    {k:'bodyfat', label:'Body fat',    u:'%',   dir:'down', d:10, cls: bfClinical(cur.bodyfat)},
+    {k:'smm',     label:'Muscle mass', u:'lbs', dir:'up',   d:10},
+    {k:'rhr',     label:'Resting HR',  u:'bpm', dir:'down', d:1,  cls: rhrClass(cur.rhr)},
+    {k:'bp',      label:'Blood pressure', u:'', dir:'down', bp:true, cls: bpClass(cur.bp)},
+  ].filter(t => intake[t.k] || cur[t.k]);
+  const RANGE_NOTE = {weight:'Tracked for change', smm:'Tracked for change',
+    waist: cur.whr ? 'Waist-hip ratio ' + cur.whr + ' · healthy ≤' + (gender === 'F' ? '0.80' : '0.90') : 'Tracked for change',
+    bodyfat: 'ACSM fitness ≤' + (gender === 'F' ? '24' : '17') + '% · acceptable ≤' + (gender === 'F' ? '31' : '24') + '%',
+    rhr: 'AHA 60–100 normal · under 60 athletic', bp: 'AHA/ACC normal under 120/80'};
+  const tileHtml = TILES.map(t => {
+    const a = t.bp ? sysOf(intake.bp) : num(intake[t.k]), b = t.bp ? sysOf(cur.bp) : num(cur[t.k]);
+    const midv = mid ? (t.bp ? sysOf(mid.bp) : num(mid[t.k])) : null;
+    const p = pctCh(a, b), ok = goodWay(t.dir, p);
+    const chTxt = a === null || b === null ? '' : Math.abs(p) < 1 ? 'Steady' : sgn(b - a, t.d) + (t.bp ? ' sys' : t.u === '%' ? ' pts' : ' ' + t.u);
+    const pill = t.cls ? '<span class="pill" style="background:' + t.cls.color + '1f;color:' + t.cls.color + '">' + (t.clsName ? t.clsName + ' · ' : '') + t.cls.label + '</span>' : '';
+    return '<div class="tile"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px"><div class="tlabel">' + t.label + '</div>' + pill + '</div>'
+      + '<div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:4px"><div>'
+      + '<div class="tval">' + (t.bp ? (cur.bp || '—') : (b === null ? '—' : b)) + '<span class="tunit">' + (t.bp ? '' : t.u === '%' ? '%' : ' ' + t.u) + '</span></div>'
+      + (isIntake ? '<div class="tfrom">' + (RANGE_NOTE[t.k] || '') + '</div></div></div></div>'
+        : '<div class="tfrom">from ' + (t.bp ? (intake.bp || '—') : (a === null ? '—' : a)) + ' · <span style="font-weight:800;color:' + (ok === null ? DIM : ok ? GOOD : BAD) + '">' + chTxt + '</span></div></div>'
+      + spark(mid ? [a, midv, b] : [a, b], t.dir) + '</div></div>');
+  }).join('');
+  // ── 2b. TAPE — hips, arms, thighs in one slim row (Justin, Dec 15: every intake
+  // measurement shows up). Colour only where the goal gives a direction.
+  const TAPE = [
+    {k:'hips',   label:'Hips',    dir: goalLoss ? 'down' : 'none'},
+    {k:'larm',   label:'L Arm',   dir: goalGain ? 'up' : 'none'},
+    {k:'rarm',   label:'R Arm',   dir: goalGain ? 'up' : 'none'},
+    {k:'lthigh', label:'L Thigh', dir: goalGain ? 'up' : 'none'},
+    {k:'rthigh', label:'R Thigh', dir: goalGain ? 'up' : 'none'},
+  ].filter(t => num(intake[t.k]) !== null || num(cur[t.k]) !== null);
+  const tapeHtml = TAPE.length ? '<div class="tape">' + TAPE.map(t => {
+    const a = num(intake[t.k]), b = num(cur[t.k]), p = pctCh(a, b), ok = goodWay(t.dir, p);
+    const ch = isIntake || a === null || b === null ? '' : ' <span style="font-weight:800;color:' + (ok === null ? DIM : ok ? GOOD : BAD) + '">' + (Math.abs(b - a) < 0.05 ? '±0' : sgn(b - a, 10)) + '</span>';
+    return '<div class="tcell"><div class="tlabel">' + t.label + '</div><div class="tsmall">' + (b === null ? '—' : b) + '<span class="tunit"> in</span>' + ch + '</div></div>';
+  }).join('') + '</div>' : '';
+  // ── 3. PERFORMANCE vs the standard for this rung
+  const perfRowsV2 = PERFK.map(f => {
+    const iv = intake[f.k], cv = cur[f.k]; if (!iv && !cv) return '';
+    const mx = grad && grad.metrics && grad.metrics[f.k];
+    let st = '<span style="color:#bbb">—</span>';
+    if (mx && cv) {
+      if (mx.passed) st = '<span style="color:' + GOOD + '">✓ Standard met</span>';
+      else if (f.k === 'pushups' && !/full/i.test(cur.putype || '')) st = '<span style="color:' + GOLD + '">Full push-ups needed</span>';
+      else if (f.k === 'kbdl' && mx.modified) st = '<span style="color:' + GOLD + '">Standard deadlift needed</span>';
+      else { const gap = f.lower ? Math.round(mx.val - mx.target) : Math.round(mx.target - mx.val); st = '<span style="color:' + GOLD + '">' + gap + ' ' + (gap === 1 && f.u === 'reps' ? 'rep' : f.u) + (f.lower ? ' to cut' : ' to go') + '</span>'; }
+    }
+    const a = num(iv), b = num(cv); let p = pctCh(a, b); if (p !== null && f.lower) p = -p;
+    const fl = (f.k === 'pushups' && intake.putype === 'Knee' && cur.putype === 'Full') ? ' <span style="font-size:8px;font-weight:800;color:' + GOOD + '">KNEE → FULL</span>'
+      : (f.k === 'kbdl' && mx && mx.modified) ? ' <span style="font-size:8px;font-weight:800;color:' + GOLD + '">MODIFIED</span>' : '';
+    return '<div class="prow"><div style="width:150px;flex-shrink:0"><div class="plabel">' + f.label + fl + '</div>'
+      + '<div class="pvals">' + (isIntake ? '<strong>' + (cv || '—') + '</strong> ' + f.u : (iv || '—') + ' → <strong>' + (cv || '—') + '</strong> ' + f.u) + (!isIntake && p !== null && Math.abs(p) >= 1 ? ' <span style="font-weight:800;color:' + (p > 0 ? GOOD : BAD) + '">' + sgn(p, 1) + '%</span>' : '') + '</div></div>'
+      + '<div style="flex:1;min-width:0;height:32px;overflow:visible">' + combineBar(f.k, isIntake ? null : iv, cv).replace('height="44"', 'height="32"') + '</div>'
+      + '<div class="pst">' + st + (mx && mx.target ? '<div style="font-size:9px;color:#aaa;font-weight:600">target ' + mx.target + ' ' + f.u + '</div>' : '') + '</div></div>';
+  }).join('');
+  // ── 4a. CONSISTENCY — weekly score (/35) for each week in this window
+  const t0 = (intake.date || 0) - 7 * 864e5, t1 = (cur.date || Date.now()) + 864e5;
+  const wks = (c.weeklyData || []).map(w => ({ t: Date.parse(w.updatedAt || w.uploadedAt) || 0, s: num(w.weekScore != null ? w.weekScore : w.score) }))
+    .filter(w => w.t >= t0 && w.t <= t1 && w.s !== null).sort((x, y) => x.t - y.t).slice(-12);
+  let consist = '';
+  if (isIntake) {
+    const rk = (MRS_RUNG[c.avatar] || {})[c.level] || 0, steps = [];
+    let av = c.avatar, lv = c.level || 'Beginner';
+    for (let i = 0; i < 4 && av; i++) { steps.push({av, lv, r: (MRS_RUNG[av] || {})[lv]}); const pr = MRS_PROGRESSION[av] && MRS_PROGRESSION[av][lv]; if (!pr || !MRS_RUNG[pr.next]) break; av = pr.next; lv = pr.nextLevel || 'Beginner'; }
+    const track = '<div style="display:flex;align-items:flex-start;margin-top:8px">' + steps.map((st, i) => '<div style="flex:1;text-align:center;position:relative">'
+        + (i < steps.length - 1 ? '<div style="position:absolute;top:7px;left:50%;right:-50%;height:2px;background:#e3dfd2"></div>' : '')
+        + '<div style="width:16px;height:16px;border-radius:50%;margin:0 auto;position:relative;background:' + (i === 0 ? GOLD : '#fff') + ';border:2px solid ' + (i === 0 ? GOLD : '#d9d5c8') + '"></div>'
+        + '<div style="font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:' + (i === 0 ? INK : '#9a978d') + ';margin-top:4px;line-height:1.2">Rank ' + st.r + '<br>' + st.av + ' ' + st.lv + '</div></div>').join('') + '</div>';
+    consist = card(eyebrow('The plan') + '<div style="font-family:Bebas Neue,sans-serif;font-size:19px;letter-spacing:.03em;color:' + INK + ';line-height:1.1">8 weeks · ' + (c.freq || '3x/week') + ' · retests at weeks 4 &amp; 8</div>'
+      + '<div class="note">Same tests, same score, every time, so every change is real.</div>' + track, 'flex:1');
+  } else if (wks.length || cd) {
+    const bars = wks.length ? '<div style="display:flex;align-items:flex-end;gap:4px;height:50px;margin-top:4px">' + wks.map((w, i) => {
+        const h = Math.max(3, Math.round(Math.min(35, w.s) / 35 * 44));
+        return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="font-size:8px;color:#aaa;font-weight:700">' + Math.round(w.s) + '</div><div style="width:100%;max-width:22px;height:' + h + 'px;border-radius:4px 4px 0 0;background:' + (i === wks.length - 1 ? GOLD : '#e3d6a6') + '"></div></div>';
+      }).join('') + '</div><div style="display:flex;justify-content:space-between;font-size:8px;color:#aaa;font-weight:700;letter-spacing:.08em;margin-top:3px"><span>START</span><span>WEEKLY SCORE /35</span><span>NOW</span></div>' : '';
+    const avg = wks.length ? Math.round(wks.reduce((x, w) => x + w.s, 0) / wks.length) : null;
+    consist = card(eyebrow('Consistency') + '<div style="display:flex;align-items:baseline;gap:10px">'
+      + (cd ? '<span class="big" style="font-size:34px;color:' + (cd.pct >= 80 ? GOOD : cd.pct >= 60 ? GOLD : BAD) + '">' + cd.pct + '%</span><span class="sub">' + cd.done + ' of ' + cd.scheduled + ' sessions</span>'
+            : '<span class="big" style="font-size:34px;color:' + INK + '">' + avg + '<span style="font-size:14px;color:#aaa">/35</span></span><span class="sub">average weekly score</span>')
+      + '</div>' + bars + (cd && avg !== null ? '<div class="note">Average weekly score ' + avg + '/35</div>' : ''), 'flex:1');
+  }
+  // ── 4b. NEXT RUNG — exactly what to hit next
+  let nextCard = '';
+  if (rungNow && grad && grad.metrics) {
+    const prog = MRS_PROGRESSION[c.avatar] && MRS_PROGRESSION[c.avatar][c.level];
+    const allMet = grad.passed && PERFK.every(f => cur[f.k]);
+    const nxtStd = allMet && prog && MRS_STANDARDS[prog.next] ? MRS_STANDARDS[prog.next][prog.nextLevel || 'Beginner'] : null;
+    const target = nxtStd || MRS_STANDARDS[c.avatar][c.level];
+    const title = allMet ? (nxtStd ? 'Ready for ' + prog.next + ' ' + (prog.nextLevel || '') + ' · Rank ' + nxtStd.rung + ' of 12' : 'Top rank reached') : (prog && MRS_RUNG[prog.next] ? 'Meet all 4 to reach Rank ' + MRS_RUNG[prog.next][prog.nextLevel || 'Beginner'] : 'Meet all 4 standards');
+    const fmtT = (k, v) => (k === 'plank' || k === 'row') ? Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0') : v;
+    const rows = PERFK.map(f => { const you = num(cur[f.k]), tg = target[f.k];
+        const okk = you !== null && (f.lower ? you <= tg : you >= tg);
+        const gap = you === null ? '—' : okk ? '✓' : (f.lower ? '−' + Math.round(you - tg) + ' s' : '+' + Math.round(tg - you) + (f.k === 'plank' ? ' s' : ''));
+        return '<tr><td>' + f.label + '</td><td style="text-align:center">' + (you === null ? '—' : fmtT(f.k, you)) + '</td><td style="text-align:center;font-weight:800">' + fmtT(f.k, tg) + '</td><td style="text-align:right;font-weight:800;color:' + (okk ? GOOD : GOLD) + '">' + gap + '</td></tr>'; }).join('');
+    nextCard = card(eyebrow(allMet ? 'Next rank' : 'Your Rank ' + rungNow + ' standard') + '<div style="font-family:Bebas Neue,sans-serif;font-size:19px;letter-spacing:.03em;color:' + (allMet ? GOOD : INK) + ';line-height:1.1">' + (allMet ? '✓ ' : '') + title + '</div>'
+      + '<table class="mini"><thead><tr><th style="text-align:left">Test</th><th>You</th><th>Target</th><th style="text-align:right">Gap</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      + '<div class="note">Standard test: 24 kg KB or 50 lb DB · full push-ups</div>', 'flex:1.15');
+  }
+  const v1note = (!intake.std && cur.std === 'v2' && gender === 'F' && intake.kbdl) ? '<div class="note" style="margin:-4px 0 10px">Intake deadlift was tested under the earlier standard (16 kg); this checkpoint is the new 24 kg baseline.</div>' : '';
   const html = '<!DOCTYPE html>'
     + '<html lang="en"><head><meta charset="UTF-8">'
-    + '<title>Metabolic Rebuild System™ ' + CP_LABELS[cp] + ' — ' + c.name + '</title>'
-    + '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">'
+    + '<title>Metabolic Rebuild System™ ' + CP_LABELS[cp] + ' — ' + esc(c.name) + '</title>'
+    + '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">'
     + '<style>'
-    + '*{box-sizing:border-box;margin:0;padding:0}'
-    + 'body{font-family:Barlow,sans-serif;background:#fff;color:#1a1a1a;max-width:760px;margin:0 auto;padding:40px 32px}'
-    + '.hero{background:#0f0f0c;border-radius:12px;padding:28px 32px;margin-bottom:28px;display:flex;justify-content:space-between;align-items:flex-end}'
-    + '.brand{font-family:Bebas Neue,sans-serif;font-size:32px;letter-spacing:.06em;color:#fff;line-height:1}'
-    + '.brand em{color:#c9a227;font-style:normal}'
-    + '.brand-sub{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.4);margin-top:3px}'
-    + '.client-block{text-align:right}'
-    + '.client-name{font-family:Bebas Neue,sans-serif;font-size:22px;letter-spacing:.04em;color:#fff;line-height:1;margin-bottom:4px}'
-    + '.client-meta{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:#c9a227}'
-    + '.section-title{font-family:Bebas Neue,sans-serif;font-size:18px;letter-spacing:.05em;color:#0f0f0c;border-bottom:2px solid #0f0f0c;padding-bottom:5px;margin-bottom:14px}'
-    + '.hero-stat{background:#f8f7f3;border-radius:10px;padding:20px 24px;margin-bottom:28px;display:flex;align-items:center;gap:20px;border:1px solid #e8e5db}'
-    + '.hero-number{font-family:Bebas Neue,sans-serif;font-size:52px;color:#c9a227;line-height:1;white-space:nowrap}'
-    + '.hero-label{font-size:13px;color:#555;line-height:1.5}'
-    + '.hero-label strong{color:#1a1a1a;display:block;font-size:15px;margin-bottom:2px}'
-    + 'table{width:100%;border-collapse:collapse;margin-bottom:28px}'
-    + 'th{font-family:Barlow Condensed,sans-serif;font-size:10px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;padding:.5rem .75rem;border-bottom:2px solid #0f0f0c;text-align:center}'
-    + 'th:first-child{text-align:left}'
-    + '.quote{background:#0f0f0c;border-radius:10px;padding:20px 24px;margin-bottom:24px}'
-    + '.quote-text{font-family:Bebas Neue,sans-serif;font-size:20px;letter-spacing:.04em;color:#f2f0e8;line-height:1.2}'
-    + '.quote-attr{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#c9a227;margin-top:8px}'
-    + '.footer-bar{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e8e5db;padding-top:12px;margin-top:8px}'
-    + '.footer-brand{font-family:Barlow Condensed,sans-serif;font-size:8px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#bbb}'
-    + '.footer-brand em{color:#c9a227;font-style:normal}'
-    + '.legend{font-size:10px;color:#888;margin:-18px 0 24px}'
-    + '.print-btn{position:fixed;top:1rem;right:1rem;padding:.6rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:15px;letter-spacing:.08em;cursor:pointer}'
-    + '@media print{.print-btn{display:none}body{padding:24px 28px}}'
+    + REPORT_V2_CSS
     + '</style></head><body>'
     + '<button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">PRINT / PDF</button>'
-    + '<div class="hero">'
-    + '<div><div class="brand">Metabolic Rebuild System<em>™</em></div>'
-    + '<div class="brand-sub">Metabolic Rebuild System™ · ' + CP_LABELS[cp] + '</div></div>'
-    + '<div class="client-block">'
-    + '<div class="client-name">' + c.name + '</div>'
-    + '<div class="client-meta">' + c.avatar + ' · ' + c.level + ' · ' + c.freq + '</div>'
-    + '<div class="client-meta" style="color:rgba(255,255,255,.4);margin-top:2px">' + cpShort + ' tested ' + new Date(cur.date || Date.now()).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}) + '</div>'
-    + '</div></div>'
-    + '<div style="font-size:13px;color:#555;line-height:1.6;margin-bottom:24px">' + intro + '</div>'
-    + scoreHero
-    + profileSection
-    + perfSection
-    + standardSection
-    + bodySection
-    + cardioSection
-    + '<div class="legend"><span style="color:#1a7a4a;font-weight:800">Green</span> = moving the right way for your goal · <span style="color:#dc2626;font-weight:800">Red</span> = the wrong way · <span style="color:#888;font-weight:800">Steady / grey</span> = under 1% change, or no target direction</div>'
-    + compSection
-    + '<div class="quote">'
-    + '<div class="quote-text">' + (taglines[c.avatar] || 'Built For The Moment™.') + '</div>'
-    + '<div class="quote-attr">— Metabolic Rebuild System™ · ' + c.avatar + ' · Built For The Moment™</div>'
-    + '</div>'
-    + '<div class="footer-bar"><div>'
-    + '<div class="footer-brand"><em>Metabolic Rebuild System™</em> · Built For The Moment™ · Justin Holmes</div>'
-    + '<div class="footer-brand" style="margin-top:3px">Generated ' + new Date().toLocaleDateString() + '</div>'
-    + '</div></div>'
-    + '<script>document.fonts.ready.then(()=>{});<\/script>'
+    + '<div class="top"><div><div class="brand">Metabolic Rebuild System<em>™</em></div><div class="bsub">' + (isIntake ? 'Intake assessment · ' + fmtD(intake.date) : CP_LABELS[cp] + ' · ' + fmtD(intake.date) + ' → ' + fmtD(cur.date)) + '</div></div>'
+    + '<div><div class="cname">' + esc(c.name) + '</div><div class="cmeta">' + c.avatar + ' · ' + c.level + (rungNow ? ' · Rank ' + rungNow + ' of 12' : '') + ' · ' + (c.freq || '') + '</div></div></div>'
+    + '<div class="row">' + (isIntake ? heroHeadI + heroPerfI : heroHead + heroPerf) + heroScore + '</div>'
+    + (tileHtml ? '<div class="sec">The body<span>' + (isIntake ? 'BASELINE' : 'INTAKE → ' + cpShort.toUpperCase()) + (mid ? ' · LINE SHOWS WEEK 4' : '') + ' · WHO · ACSM · AHA RANGES</span></div><div class="tiles">' + tileHtml + '</div>' + tapeHtml : '')
+    + (perfRowsV2 ? '<div class="sec">Performance<span>% OF YOUR RANK ' + (rungNow || '') + ' STANDARD' + (isIntake ? ' · ● TODAY' : ' · ○ INTAKE ● ' + cpShort.toUpperCase()) + '</span></div>' + v1note + '<div style="margin-bottom:12px">' + perfRowsV2 + '</div>' : '')
+    + ((consist || nextCard) ? '<div class="row">' + consist + nextCard + '</div>' : '')
+    + '<div class="close"><div class="ctext">' + (taglines[c.avatar] || 'Built For The Moment™.') + '</div><div class="csign">BUILT FOR THE MOMENT™</div></div>'
+    + '<div class="foot"><span>Metabolic Rebuild System™ · Justin Holmes</span><span><span style="color:' + GOOD + '">Green</span> = right way for your goal · <span style="color:' + BAD + '">Red</span> = wrong way · Generated ' + fmtD() + '</span></div>'
     + '</body></html>';
 
   const win = window.open('','_blank');
@@ -8536,7 +7609,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=97';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=98';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
@@ -9115,75 +8188,53 @@ function printChallengeReport(clientId) {
     ? 'Measured on Day 1 in the ' + esc(d1.timeOfDay || '—') + (d1.fasted === 'yes' ? ', fasted' : d1.fasted === 'no' ? ', not fasted' : '') + '.'
     : '';
 
+  // v=98: one-page layout, same style as the Week 4/8 and Intake reports
+  var GOOD = '#1a7a4a', GOLD = '#c9a227', INK = '#1a1a1a', DIM = '#8a877d';
+  var res = SELFTEST_MARKERS.map(function(mk) {
+    var a = d1 ? d1[mk.key] : '', z = d28 ? d28[mk.key] : '';
+    var dl = (d1 && d28) ? selfTestDelta(mk, a, z) : { text:'—', win:false, neutral:true };
+    return { mk: mk, a: a, z: z, dl: dl, an: parseFloat(a), zn: parseFloat(z) };
+  });
+  var wins = res.filter(function(r){ return r.dl.win; });
+  var scored = res.filter(function(r){ return r.mk.better !== 'neutral' && r.a && r.z; });
+  var lead = res.filter(function(r){ return r.mk.key === 'waist' && r.dl.win; })[0] || wins[0] || null;
+  var cardC = function(inner, flex) { return '<div class="card" style="flex:' + flex + '">' + inner + '</div>'; };
+  var eb = function(t) { return '<div class="eyebrow">' + t + '</div>'; };
+  var hero1 = lead
+    ? cardC(eb('Headline result') + '<div class="big" style="color:' + GOLD + '">' + esc(lead.dl.text) + '</div><div class="sub"><strong>' + lead.mk.label + '</strong> · Day 1 ' + esc(lead.a) + ' → Day 28 ' + esc(lead.z) + '</div>', 1.25)
+    : cardC(eb('Headline result') + '<div class="big" style="color:#bbb">—</div><div class="sub">' + (!d28 ? 'The Day 28 retest has not been recorded yet.' : 'Day 1 and Day 28 are your new starting line.') + '</div>', 1.25);
+  var hero2 = cardC(eb('Markers improved') + '<div class="big" style="color:' + INK + '">' + wins.length + '<span style="font-size:20px;color:#aaa"> of ' + (scored.length || 4) + '</span></div><div class="sub">' + (wins.length ? wins.map(function(r){ return r.mk.label.toLowerCase(); }).join(' · ') : 'Retest on Day 28 to see it') + '</div>', 1);
+  var hero3 = cardC(eb('Best week') + '<div class="big" style="color:' + INK + '">' + (weeks.length ? best : '—') + '<span style="font-size:20px;color:#aaa">/35</span></div><div class="sub">' + (weeks.length ? 'Average ' + avg + '/35 over ' + weeks.length + ' week' + (weeks.length === 1 ? '' : 's') : 'No weekly check-ins arrived') + '</div>' + (streak ? '<div class="note">Beat the week before ' + streak + ' week' + (streak === 1 ? '' : 's') + ' running</div>' : ''), .95);
+  var tiles = res.map(function(r) {
+    var col = r.dl.win ? GOOD : DIM, hasBoth = !isNaN(r.an) && !isNaN(r.zn);
+    var sp = '';
+    if (hasBoth) { var lo = Math.min(r.an, r.zn), hi = Math.max(r.an, r.zn), sp0 = hi - lo || 1, y = function(v){ return (21 - (v - lo) / sp0 * 16).toFixed(1); };
+      sp = '<svg viewBox="0 0 60 26" width="60" height="26"><line x1="6" y1="' + y(r.an) + '" x2="54" y2="' + y(r.zn) + '" stroke="#cfccc2" stroke-width="2" stroke-linecap="round"/><circle cx="6" cy="' + y(r.an) + '" r="2.5" fill="#fff" stroke="#b5b2a8" stroke-width="1.5"/><circle cx="54" cy="' + y(r.zn) + '" r="4" fill="' + (r.dl.win ? GOOD : '#9a978d') + '" stroke="#fff" stroke-width="2"/></svg>'; }
+    return '<div class="tile"><div class="tlabel">' + r.mk.label + '</div><div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:4px"><div>'
+      + '<div class="tval">' + esc(r.z || '—') + (r.z && r.mk.unit ? '<span class="tunit"> ' + r.mk.unit + '</span>' : '') + '</div>'
+      + '<div class="tfrom">Day 1 ' + esc(r.a || '—') + ' · <span style="font-weight:800;color:' + col + '">' + esc(r.dl.text) + (r.dl.win ? ' ✓' : '') + '</span></div></div>' + sp + '</div></div>';
+  }).join('');
+  var bars = weeks.length ? '<div style="display:flex;align-items:flex-end;gap:8px;height:70px;margin-top:6px">' + weeks.map(function(w, i) {
+      var h = Math.max(3, Math.round(Math.min(35, w.score) / 35 * 60));
+      return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div style="font-size:9px;color:#aaa;font-weight:700">' + w.score + '</div><div style="width:100%;max-width:46px;height:' + h + 'px;border-radius:4px 4px 0 0;background:' + (w.score === best ? GOLD : '#e3d6a6') + '"></div><div style="font-size:8px;color:#aaa;font-weight:700;letter-spacing:.08em;margin-top:3px">WEEK ' + (i + 1) + '</div></div>';
+    }).join('') + '</div>' : '<div class="note">No weekly check-ins arrived during the block.</div>';
   var html = '<!DOCTYPE html>'
     + '<html lang="en"><head><meta charset="UTF-8">'
     + '<title>Metabolic Rebuild System™ 28 Day Challenge — ' + esc(c.name) + '</title>'
-    + '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">'
-    + '<style>'
-    + '*{box-sizing:border-box;margin:0;padding:0}'
-    + 'body{font-family:Barlow,sans-serif;background:#fff;color:#1a1a1a;max-width:760px;margin:0 auto;padding:40px 32px}'
-    + '.hero{background:#0f0f0c;border-radius:12px;padding:28px 32px;margin-bottom:28px;display:flex;justify-content:space-between;align-items:flex-end}'
-    + '.brand{font-family:Bebas Neue,sans-serif;font-size:32px;letter-spacing:.06em;color:#fff;line-height:1}'
-    + '.brand em{color:#c9a227;font-style:normal}'
-    + '.brand-sub{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.4);margin-top:3px}'
-    + '.client-block{text-align:right}'
-    + '.client-name{font-family:Bebas Neue,sans-serif;font-size:22px;letter-spacing:.04em;color:#fff;line-height:1;margin-bottom:4px}'
-    + '.client-meta{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:#c9a227}'
-    + '.section-title{font-family:Bebas Neue,sans-serif;font-size:18px;letter-spacing:.05em;color:#0f0f0c;border-bottom:2px solid #0f0f0c;padding-bottom:5px;margin-bottom:14px}'
-    + '.hero-stat{background:#f8f7f3;border-radius:10px;padding:20px 24px;margin-bottom:28px;display:flex;align-items:center;gap:20px;border:1px solid #e8e5db}'
-    + '.hero-number{font-family:Bebas Neue,sans-serif;font-size:52px;color:#c9a227;line-height:1}'
-    + '.hero-label{font-size:13px;color:#555;line-height:1.5}'
-    + '.hero-label strong{color:#1a1a1a;display:block;font-size:15px;margin-bottom:2px}'
-    + 'table{width:100%;border-collapse:collapse;margin-bottom:28px}'
-    + 'td{border-bottom:1px solid #eee;font-size:13px}'
-    + 'th{font-family:Barlow Condensed,sans-serif;font-size:10px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#888;padding:.5rem .75rem;border-bottom:2px solid #0f0f0c;text-align:center}'
-    + 'th:first-child{text-align:left}'
-    + '.note{font-size:12px;color:#777;line-height:1.6;margin:-18px 0 28px}'
-    + '.quote{background:#0f0f0c;border-radius:10px;padding:20px 24px;margin-bottom:24px}'
-    + '.quote-text{font-family:Bebas Neue,sans-serif;font-size:20px;letter-spacing:.04em;color:#f2f0e8;line-height:1.2}'
-    + '.quote-attr{font-family:Barlow Condensed,sans-serif;font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#c9a227;margin-top:8px}'
-    + '.footer-bar{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e8e5db;padding-top:12px;margin-top:8px}'
-    + '.footer-brand{font-family:Barlow Condensed,sans-serif;font-size:8px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:#bbb}'
-    + '.footer-brand em{color:#c9a227;font-style:normal}'
-    + '.print-btn{position:fixed;top:1rem;right:1rem;padding:.6rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:15px;letter-spacing:.08em;cursor:pointer}'
-    + '@media print{.print-btn{display:none}body{padding:24px 28px}}'
-    + '</style></head><body>'
+    + '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">'
+    + '<style>' + REPORT_V2_CSS + '</style></head><body>'
     + '<button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">PRINT / PDF</button>'
-    + '<div class="hero"><div><div class="brand">Metabolic Rebuild System<em>™</em></div>'
-    + '<div class="brand-sub">28 Day Challenge · Your Results</div></div>'
-    + '<div class="client-block"><div class="client-name">' + esc(c.name) + '</div>'
-    + '<div class="client-meta">' + esc(c.avatar || '') + (b ? ' · ' + esc(b.name) : '') + '</div>'
-    + (b && b.startDate ? '<div class="client-meta" style="color:rgba(255,255,255,.4);margin-top:2px">Day 1 · ' + esc(challengeYmdLabel(b.startDate)) + '</div>' : '')
-    + '</div></div>'
-
-    // 1. Consistency first — the challenge is about locking back in.
-    + '<div class="section-title">You Showed Up</div>'
-    + (weeks.length
-        ? '<div class="hero-stat"><div class="hero-number">' + best + '<span style="font-size:24px;color:#bbb">/35</span></div>'
-          + '<div class="hero-label"><strong>Best week of the challenge</strong>'
-          + 'Average ' + avg + '/35 across ' + weeks.length + ' week' + (weeks.length === 1 ? '' : 's')
-          + (weeks.length > 1 ? ' · Week 1 ' + first + ' → final week ' + last : '')
-          + (streak ? ' · streak ' + streak + ' week' + (streak === 1 ? '' : 's') + ' beating the week before' : '') + '</div></div>'
-          + '<table><tr><th>Week</th><th>Daily Five</th><th>Score</th></tr>' + weekRows + '</table>'
-        : '<div class="note" style="margin:0 0 28px">No weekly check-ins arrived during the block.</div>')
-
-    // 2. Proof — Day 1 vs Day 28.
-    + '<div class="section-title">Day 1 vs Day 28</div>'
-    + '<table><tr><th>Marker</th><th>Day 1</th><th>Day 28</th><th>Change</th></tr>' + markerRows + '</table>'
-    + '<div class="note">'
-    + (!d1 ? 'No Day 1 baseline was recorded, so there is no comparison — your Day 28 numbers are your new starting line. ' : '')
-    + (!d28 ? 'The Day 28 retest has not been recorded yet. ' : '')
-    + protocol
-    + ' Waist and resting heart rate: lower is the win. Push-ups and plank: higher is the win. Body weight is shown for reference only.'
-    + '</div>'
-
-    // 3. What's next.
-    + '<div class="quote"><div class="quote-text">28 days proved you can lock back in. What\'s next: the full REBUILD — starting with a full intake and your first 4-week block.</div>'
-    + '<div class="quote-attr">— Metabolic Rebuild System™ · Justin Holmes · Built For The Moment™</div></div>'
-    + '<div class="footer-bar"><div>'
-    + '<div class="footer-brand"><em>Metabolic Rebuild System™</em> · 28 Day Challenge · Justin Holmes</div>'
-    + '<div class="footer-brand" style="margin-top:3px">Generated ' + new Date().toLocaleDateString() + '</div>'
-    + '</div></div>'
+    + '<div class="top"><div><div class="brand">Metabolic Rebuild System<em>™</em></div><div class="bsub">28 Day Challenge · Your results' + (b && b.startDate ? ' · Day 1 ' + esc(challengeYmdLabel(b.startDate)) : '') + '</div></div>'
+    + '<div><div class="cname">' + esc(c.name) + '</div><div class="cmeta">' + esc(c.avatar || '') + (b ? ' · ' + esc(b.name) : '') + '</div></div></div>'
+    + '<div class="row">' + hero1 + hero2 + hero3 + '</div>'
+    + '<div class="sec">Day 1 vs Day 28<span>SAME SELF-TEST, SAME CONDITIONS</span></div>'
+    + '<div class="tiles">' + tiles + '</div>'
+    + '<div class="note" style="margin:-4px 0 12px">' + (!d1 ? 'No Day 1 baseline was recorded, so Day 28 is your new starting line. ' : '') + (!d28 ? 'The Day 28 retest has not been recorded yet. ' : '') + protocol
+      + ' Waist and resting heart rate: lower is the win. Push-ups and plank: higher is the win. Body weight is for reference only.</div>'
+    + '<div class="row"><div class="card" style="flex:1.2">' + eb('You showed up · weekly score /35') + bars + '</div>'
+    + '<div class="card" style="flex:1">' + eb('What\'s next') + '<div style="font-family:Bebas Neue,sans-serif;font-size:17px;letter-spacing:.03em;line-height:1.15;color:' + INK + '">' + '28 days proved you can lock back in. What\'s next: the full REBUILD — starting with a full intake and your first 4-week block.' + '</div></div></div>'
+    + '<div class="close"><div class="ctext">28 days. Locked back in.</div><div class="csign">BUILT FOR THE MOMENT™</div></div>'
+    + '<div class="foot"><span>Metabolic Rebuild System™ · 28 Day Challenge · Justin Holmes</span><span>Generated ' + new Date().toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'}) + '</span></div>'
     + '</body></html>';
 
   var win = window.open('', '_blank');
