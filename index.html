@@ -905,7 +905,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=98';
+var MRS_COACH_V = 'v=99';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -2568,8 +2568,8 @@ function saveSessionNote(clientId) {
 const MRS_EXERCISE_LIB = {
   "_meta": {
     "source": "MRS_Plug_Play_fixed.xlsx / ExLib",
-    "version": "1.0",
-    "count": 70,
+    "version": "1.1",
+    "count": 109,
     "avatars_canonical": [
       "Comeback",
       "Workhorse",
@@ -2591,7 +2591,8 @@ const MRS_EXERCISE_LIB = {
       "caution": "modify or reduce range",
       "avoid": "exclude for this flag"
     },
-    "note": "name field is the verbatim injection string. injury key 'Foot / Ankle' matches code spelling."
+    "note": "name field is the verbatim injection string. injury key 'Foot / Ankle' matches code spelling.",
+    "bonus_note": "slot 'Bonus' = add-on sessions only (Arms / Abs & Core / Mobility). Never offered to the A-F program generator (Justin, Dec 15)."
   },
   "exercises": [
     {
@@ -4483,6 +4484,1059 @@ const MRS_EXERCISE_LIB = {
         "Thoracic": "ok"
       },
       "notes": "Score = work sets completed. Shoulder caution: keep arms lower."
+    },
+    {
+      "id": 71,
+      "name": "DB Curl",
+      "pattern": "Arms — Biceps",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "DB",
+      "cue": "Elbows pinned to your sides, palms up — curl to the shoulder, lower for a slow 2 count. No swinging.",
+      "rationale": "The foundation curl: simple, scalable, and the base every other biceps variation builds on.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 72,
+      "name": "Hammer Curl",
+      "pattern": "Arms — Biceps",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "DB",
+      "cue": "Palms face each other the whole rep, elbows stay still — squeeze at the top, control the way down.",
+      "rationale": "Neutral grip trains the brachialis and forearm along with the biceps and is the friendliest curl on wrists and elbows.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 73,
+      "name": "Alternating Incline DB Curl",
+      "pattern": "Arms — Biceps",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "DB / Bench",
+      "cue": "Bench at 45–60°, arms hang straight down — curl one arm at a time without the shoulder rolling forward.",
+      "rationale": "The incline puts the biceps on a long stretch for a harder bottom range than a standing curl.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Shoulder: raise the bench angle so the arm is not pulled far behind the body."
+    },
+    {
+      "id": 74,
+      "name": "Chest-Down Incline Curl",
+      "pattern": "Arms — Biceps",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "DB / Bench",
+      "cue": "Chest on an incline bench, arms hang straight — curl without lifting the chest or swinging.",
+      "rationale": "Chest support removes all body English, so the biceps do 100% of the work.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 75,
+      "name": "EZ Bar Curl",
+      "pattern": "Arms — Biceps",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "EZ Bar",
+      "cue": "Shoulder-width grip on the angled handles, elbows at your sides — curl up, lower slow, no hip drive.",
+      "rationale": "Lets you load the biceps heavier than dumbbells with an angled grip that is easier on the wrists than a straight bar.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 76,
+      "name": "Cable Hammer Curl",
+      "pattern": "Arms — Biceps",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Cable",
+      "cue": "Rope on the low pulley, palms facing — curl to the shoulders and keep tension on the way down.",
+      "rationale": "The cable keeps tension through the whole range, including the bottom where dumbbells go slack.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 77,
+      "name": "Concentration Curl",
+      "pattern": "Arms — Biceps",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "DB",
+      "cue": "Seated, elbow braced on the inside of your thigh — curl slowly and squeeze hard at the top.",
+      "rationale": "The braced elbow takes out every cheat; best for mind-muscle connection and peak contraction.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 78,
+      "name": "Lying Cable Curl",
+      "pattern": "Arms — Biceps",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "Cable / Bench",
+      "cue": "Lie flat with feet toward the low pulley, upper arms still — curl the bar to your forehead under control.",
+      "rationale": "Lying down locks the body in place and keeps constant cable tension — a high-rep pump finisher.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 79,
+      "name": "Close-Grip Push-Up",
+      "pattern": "Arms — Triceps",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Hands just inside shoulder-width, elbows brush your ribs — body in one straight line, chest to the floor.",
+      "rationale": "No equipment needed and builds the same pressing strength the push-up test measures.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Shoulder: hands on a bench to reduce load."
+    },
+    {
+      "id": 80,
+      "name": "Bench Dip",
+      "pattern": "Arms — Triceps",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bench",
+      "cue": "Hands on the bench edge, hips close to it — lower until elbows reach 90°, no deeper, then press up.",
+      "rationale": "Bodyweight triceps builder that scales easily by moving the feet closer or farther.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "avoid",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Keep it to 90° — going deeper strains the front of the shoulder."
+    },
+    {
+      "id": 81,
+      "name": "Rope Pushdown",
+      "pattern": "Arms — Triceps",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Cable",
+      "cue": "Elbows pinned at your sides, push the rope down and pull the ends apart at the bottom.",
+      "rationale": "The safest, most joint-friendly triceps isolation — the default for every avatar.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 82,
+      "name": "Skull Crusher",
+      "pattern": "Arms — Triceps",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "EZ Bar / DB / Bench",
+      "cue": "Lying on a bench, upper arms angled slightly back — lower the weight to just behind your head, then extend.",
+      "rationale": "Trains the long head of the triceps under heavy load for size and lockout strength.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Shoulder or elbow pain: switch to dumbbells with palms facing."
+    },
+    {
+      "id": 83,
+      "name": "Standing Single-Arm Overhead Extension",
+      "pattern": "Arms — Triceps",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "DB",
+      "cue": "Dumbbell overhead, elbow points to the ceiling — lower behind your head, extend fully, ribs stay down.",
+      "rationale": "The overhead position stretches the long head of the triceps; one arm at a time fixes side-to-side gaps.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "caution",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "caution"
+      },
+      "notes": "Shoulder or back: do it seated with back support."
+    },
+    {
+      "id": 84,
+      "name": "Cable Incline Triceps Extension",
+      "pattern": "Arms — Triceps",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "Cable / Bench",
+      "cue": "Incline bench facing away from the cable, elbows by your ears — extend overhead and keep the elbows still.",
+      "rationale": "Constant cable tension on the stretched triceps — a high-rep finisher with little joint stress.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Shoulder: shorten the range."
+    },
+    {
+      "id": 85,
+      "name": "Weighted Bench Dip",
+      "pattern": "Arms — Triceps",
+      "slot": "Bonus",
+      "tier": "3 — Advanced",
+      "equipment": "Bench / Plate",
+      "cue": "Plate on your lap, lower to 90° only, press up with control — stop if the shoulder pinches.",
+      "rationale": "Advanced triceps loading once bodyweight dips are easy.",
+      "avatars": {
+        "Comeback": "avoid",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "avoid",
+        "Builder": "avoid",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "avoid",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Advanced only. Never below 90°."
+    },
+    {
+      "id": 86,
+      "name": "Dead Hang",
+      "pattern": "Arms — Grip",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Pull-Up Bar",
+      "cue": "Full grip on the bar, arms straight, shoulders gently pulled down — breathe and hold for time.",
+      "rationale": "Builds grip and decompresses the spine; grip strength is one of the best predictors of long-term health.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Shoulder: keep feet touching the floor to take some weight."
+    },
+    {
+      "id": 87,
+      "name": "Heavy Farmer Carry",
+      "pattern": "Arms — Grip",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "DB / KB / Trap Bar",
+      "cue": "Heaviest weight you can hold with good posture — stand tall, short fast steps, do not let the weights touch your legs.",
+      "rationale": "Heavy loaded carries build crushing grip, forearms and traps better than any wrist curl.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "caution",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Shoulder: arms straight down. Low back: go lighter and walk shorter."
+    },
+    {
+      "id": 88,
+      "name": "Crunch",
+      "pattern": "Core — Flexion",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Lower back stays on the floor, curl the ribs toward the hips — exhale hard at the top, no neck pulling.",
+      "rationale": "The simplest ab flexion move; teaches the rib-to-hip connection.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "caution",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Low back: small range only."
+    },
+    {
+      "id": 89,
+      "name": "Reverse Crunch",
+      "pattern": "Core — Flexion",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Knees bent, curl the hips off the floor toward your ribs — lower slowly, no swinging.",
+      "rationale": "Trains the lower abs and posterior pelvic tilt with less neck strain than a crunch.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 90,
+      "name": "Cable Crunch",
+      "pattern": "Core — Flexion",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "Cable",
+      "cue": "Kneeling, rope at your head — crunch the ribs toward the hips, hips stay still.",
+      "rationale": "Lets you load ab flexion progressively like any other muscle.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "caution",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Low back: lighter weight, slower reps."
+    },
+    {
+      "id": 91,
+      "name": "Lying Leg Raise",
+      "pattern": "Core — Lower Abs",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Hands under hips, lower back pressed down — lower the legs only as far as the back stays flat.",
+      "rationale": "Lower-abs strength with built-in control — the range grows as the core gets stronger.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "caution",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "caution",
+        "Thoracic": "ok"
+      },
+      "notes": "Low back: bend the knees."
+    },
+    {
+      "id": 92,
+      "name": "Hanging Knee Raise",
+      "pattern": "Core — Lower Abs",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "Pull-Up Bar",
+      "cue": "Dead hang, then bring the knees up toward the chest without swinging — lower slow.",
+      "rationale": "Combines grip work with lower-abs strength.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Shoulder: use a captain's chair with arm pads."
+    },
+    {
+      "id": 93,
+      "name": "Hanging Leg Raise",
+      "pattern": "Core — Lower Abs",
+      "slot": "Bonus",
+      "tier": "3 — Advanced",
+      "equipment": "Pull-Up Bar",
+      "cue": "Legs straight, raise to hip height or higher with no swing — control every inch on the way down.",
+      "rationale": "The top-end lower-abs exercise for advanced athletes.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "avoid",
+        "Builder": "avoid",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "avoid",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Advanced only."
+    },
+    {
+      "id": 94,
+      "name": "Russian Twist",
+      "pattern": "Core — Rotation",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight / Plate",
+      "cue": "Lean back with a long spine, feet down or up — rotate the shoulders, not just the arms.",
+      "rationale": "Rotational ab endurance; feet on the floor for beginners.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "avoid",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 95,
+      "name": "Bicycle Crunch",
+      "pattern": "Core — Rotation",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Slow and controlled — elbow toward the opposite knee, fully extend the other leg.",
+      "rationale": "Trains the obliques and the cross-body connection used in running and throwing.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "caution",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Low back: keep the legs higher."
+    },
+    {
+      "id": 96,
+      "name": "Cable Woodchop",
+      "pattern": "Core — Rotation",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "Cable / Band",
+      "cue": "Rotate through the hips and upper back, arms stay long — control the return.",
+      "rationale": "Builds rotational power for sport while teaching the hips and core to move together.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "caution",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Low back: smaller range, lighter weight."
+    },
+    {
+      "id": 97,
+      "name": "Hollow Body Hold",
+      "pattern": "Core — Anti-Extension",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "Bodyweight",
+      "cue": "Lower back glued to the floor, arms and legs long — hold just above the floor.",
+      "rationale": "The gymnastics core position; builds total-body tension that carries into every lift.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "caution",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Low back: bend the knees and keep the arms by your sides."
+    },
+    {
+      "id": 98,
+      "name": "90/90 Hip Switch",
+      "pattern": "Mobility — Hips",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Sit with both knees at 90°, rotate the knees side to side, keeping the chest tall.",
+      "rationale": "Restores hip internal and external rotation — the range most lost from sitting.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "caution",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Knee: use hands behind for support."
+    },
+    {
+      "id": 99,
+      "name": "Half-Kneeling Hip Flexor Stretch",
+      "pattern": "Mobility — Hips",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Squeeze the back glute, tuck the hips under, and shift forward — feel it in the front of the back hip.",
+      "rationale": "Opens tight hip flexors that pull on the lower back.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "caution",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Knee: pad under the back knee."
+    },
+    {
+      "id": 100,
+      "name": "World's Greatest Stretch",
+      "pattern": "Mobility — Hips",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Lunge forward, elbow toward the instep, then rotate the arm to the ceiling — slow and controlled.",
+      "rationale": "Hips, hamstrings and upper back in one move — the best single mobility drill.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 101,
+      "name": "Deep Squat Hold",
+      "pattern": "Mobility — Hips",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Sit into the bottom of a squat, heels down, chest tall — hold onto something if needed.",
+      "rationale": "Builds the ankle, hip and back position every squat depends on.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "caution",
+        "Foot / Ankle": "caution",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Knee or ankle: hold a support and go only as low as comfortable."
+    },
+    {
+      "id": 102,
+      "name": "Cat-Cow",
+      "pattern": "Mobility — Spine",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "On hands and knees, round the back up then let it sag down — move with the breath.",
+      "rationale": "Gentle spinal motion that warms up and loosens the whole back.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 103,
+      "name": "Open Book",
+      "pattern": "Mobility — Spine",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "On your side, knees stacked, open the top arm across your body while eyes follow the hand.",
+      "rationale": "Upper-back rotation without loading the lower back.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 104,
+      "name": "Thread the Needle",
+      "pattern": "Mobility — Spine",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "On hands and knees, slide one arm under your body, then open it to the ceiling.",
+      "rationale": "Upper-back rotation and shoulder mobility for desk-bound posture.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 105,
+      "name": "Wall Slide",
+      "pattern": "Mobility — Shoulders",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Back and arms on the wall, slide the arms up without the lower back arching off.",
+      "rationale": "Restores overhead shoulder motion and posture.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Shoulder: only a pain-free range."
+    },
+    {
+      "id": 106,
+      "name": "Band Dislocate",
+      "pattern": "Mobility — Shoulders",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Band",
+      "cue": "Wide grip on a light band, arms straight — pass it over your head and back slowly.",
+      "rationale": "Opens the chest and shoulders through a full range.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "caution",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Shoulder: wider grip, smaller range."
+    },
+    {
+      "id": 107,
+      "name": "Hamstring Sweep",
+      "pattern": "Mobility — Legs",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Heel out in front, hinge at the hips with a flat back, sweep the arms down and up.",
+      "rationale": "Dynamic hamstring mobility that also practises the hip hinge.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 108,
+      "name": "Knee-to-Wall Ankle Rock",
+      "pattern": "Mobility — Legs",
+      "slot": "Bonus",
+      "tier": "1 — Foundation",
+      "equipment": "Bodyweight",
+      "cue": "Foot a few inches from the wall, drive the knee forward over the toes with the heel down.",
+      "rationale": "Improves ankle bend, which squats and lunges need.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "ok",
+        "Foot / Ankle": "caution",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": ""
+    },
+    {
+      "id": 109,
+      "name": "Couch Stretch",
+      "pattern": "Mobility — Legs",
+      "slot": "Bonus",
+      "tier": "2 — Intermediate",
+      "equipment": "Bench / Wall",
+      "cue": "Back knee on a pad against the wall or bench, squeeze the glute, chest tall.",
+      "rationale": "Deep quad and hip flexor opener for people who sit a lot.",
+      "avatars": {
+        "Comeback": "ok",
+        "Workhorse": "ok",
+        "Built Different": "ok",
+        "OG": "ok",
+        "Builder": "ok",
+        "Apex": "ok"
+      },
+      "injuries": {
+        "Low Back": "ok",
+        "Shoulder": "ok",
+        "Knee": "caution",
+        "Foot / Ankle": "ok",
+        "Hip Mobility": "ok",
+        "Thoracic": "ok"
+      },
+      "notes": "Knee: pad under the knee, smaller range."
     }
   ]
 };
@@ -5141,7 +6195,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=98';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=99';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -5552,7 +6606,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=98',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=99',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -7609,7 +8663,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=98';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=99';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
