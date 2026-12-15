@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- portal cache-buster v=96 -->
+<!-- portal cache-buster v=97 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2070,7 +2070,7 @@ tagScanRequests();
 // phone's sync device id (?mv=p72&md=…), so the Worker's request log shows which
 // phones are on old code and which link each one opens. Read-only: the device id
 // is never created here (the sync code creates it on the first send).
-var MRS_PORTAL_V = 'v=96';
+var MRS_PORTAL_V = 'v=97';
 function meterTagUrl(url) {
   if (typeof url !== 'string' || url.indexOf('mrs-nutrireader-worker.mrs-system.workers.dev/') === -1 || url.indexOf('mv=') !== -1) return url;
   var dev = '';
@@ -2574,14 +2574,10 @@ function renderProgress(){
   const intake=cp.intake||null, wk4=cp.week4||null, wk8=cp.week8||null;
   const latest=wk8||wk4||intake;
   const latestLabel=wk8?'Week 8':wk4?'Week 4':'Intake';
-  const MRS_STANDARDS={
-    Builder:{Beginner:{kbdl:10,pushups:8,plank:30,row:200},Intermediate:{kbdl:15,pushups:12,plank:50,row:185},Advanced:{kbdl:20,pushups:15,plank:70,row:170}},
-    Comeback:{Beginner:{kbdl:20,pushups:10,plank:75,row:160},Intermediate:{kbdl:28,pushups:16,plank:105,row:148},Advanced:{kbdl:35,pushups:22,plank:135,row:138}},
-    Workhorse:{Beginner:{kbdl:25,pushups:20,plank:140,row:130},Intermediate:{kbdl:32,pushups:28,plank:165,row:122},Advanced:{kbdl:40,pushups:36,plank:195,row:115}},
-    OG:{Beginner:{kbdl:12,pushups:8,plank:40,row:185},Intermediate:{kbdl:18,pushups:13,plank:65,row:170},Advanced:{kbdl:24,pushups:18,plank:90,row:158}},
-    'Built Different':{Beginner:{kbdl:20,pushups:10,plank:75,row:160},Intermediate:{kbdl:30,pushups:16,plank:100,row:145},Advanced:{kbdl:40,pushups:20,plank:125,row:132}},
-    Apex:{Beginner:{kbdl:38,pushups:35,plank:180,row:115},Intermediate:{kbdl:44,pushups:42,plank:210,row:108},Advanced:{kbdl:50,pushups:50,plank:240,row:100}},
-  };
+  // Standards v2 (Dec 15, 2026) — identical to the coach app's MRS_LADDER / MRS_RUNG
+  const MRS_LADDER=[null,{kbdl:12,pushups:8,plank:45,row:170},{kbdl:16,pushups:11,plank:60,row:162},{kbdl:20,pushups:14,plank:75,row:155},{kbdl:24,pushups:17,plank:90,row:148},{kbdl:28,pushups:20,plank:105,row:142},{kbdl:32,pushups:23,plank:120,row:136},{kbdl:36,pushups:27,plank:135,row:130},{kbdl:40,pushups:31,plank:150,row:125},{kbdl:44,pushups:35,plank:165,row:120},{kbdl:48,pushups:40,plank:180,row:115},{kbdl:53,pushups:45,plank:180,row:110},{kbdl:58,pushups:50,plank:180,row:105}];
+  const MRS_RUNG={Builder:{Beginner:1,Intermediate:2,Advanced:3},OG:{Beginner:1,Intermediate:2,Advanced:3},Comeback:{Beginner:4,Intermediate:5,Advanced:6},'Built Different':{Beginner:4,Intermediate:5,Advanced:6},Workhorse:{Beginner:7,Intermediate:8,Advanced:9},Apex:{Beginner:10,Intermediate:11,Advanced:12}};
+  const MRS_STANDARDS={}; Object.keys(MRS_RUNG).forEach(function(av){MRS_STANDARDS[av]={};Object.keys(MRS_RUNG[av]).forEach(function(lv){MRS_STANDARDS[av][lv]=MRS_LADDER[MRS_RUNG[av][lv]];});});
   const std=MRS_STANDARDS[client.avatar]?.[client.level]||null;
   // Explicit null checks — `val &&` used to drop a legitimate ZERO (0 push-ups
   // is a real Comeback starting point) and erase that client's whole story.

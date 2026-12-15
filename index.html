@@ -552,48 +552,44 @@ input::placeholder,textarea::placeholder{color:var(--dim)}
 const DB_KEY = 'mrs_coach_os_v1';
 
 // ══════════════════════════════════════════════════════════════════
-// MRS PERFORMANCE STANDARDS — v1.0
-// Grounded in real client data from first cohort (May 2026)
-// All thresholds are GRADUATION minimums — client must hit all four
-// to be ready for the next level. Coach makes final call always.
-// KB = reps in 60s at 24kg (M) / 16kg (F)
-// Push-ups = reps in 60s
-// Plank = seconds
-// Row = 500m time in seconds (LOWER = better)
-// puForm: 'knee' = knee push-ups acceptable, 'full' = full only
 // ══════════════════════════════════════════════════════════════════
-const MRS_STANDARDS = {
-  Builder: {
-    Beginner:     {kbdl:10, pushups:8,  puForm:"knee", plank:30,  row:200},
-    Intermediate: {kbdl:15, pushups:12, puForm:"knee", plank:50,  row:185},
-    Advanced:     {kbdl:20, pushups:15, puForm:"knee", plank:70,  row:170},
-  },
-  Comeback: {
-    Beginner:     {kbdl:20, pushups:10, puForm:"knee", plank:75,  row:160},
-    Intermediate: {kbdl:28, pushups:16, puForm:"knee", plank:105, row:148},
-    Advanced:     {kbdl:35, pushups:22, puForm:"full", plank:135, row:138},
-  },
-  Workhorse: {
-    Beginner:     {kbdl:25, pushups:20, puForm:"full", plank:140, row:130},
-    Intermediate: {kbdl:32, pushups:28, puForm:"full", plank:165, row:122},
-    Advanced:     {kbdl:40, pushups:36, puForm:"full", plank:195, row:115},
-  },
-  OG: {
-    Beginner:     {kbdl:12, pushups:8,  puForm:"knee", plank:40,  row:185},
-    Intermediate: {kbdl:18, pushups:13, puForm:"knee", plank:65,  row:170},
-    Advanced:     {kbdl:24, pushups:18, puForm:"knee", plank:90,  row:158},
-  },
-  "Built Different": {
-    Beginner:     {kbdl:20, pushups:10, puForm:"knee", plank:75,  row:160},
-    Intermediate: {kbdl:30, pushups:16, puForm:"knee", plank:100, row:145},
-    Advanced:     {kbdl:40, pushups:20, puForm:"full", plank:125, row:132},
-  },
-  Apex: {
-    Beginner:     {kbdl:38, pushups:35, puForm:"full", plank:180, row:115},
-    Intermediate: {kbdl:44, pushups:42, puForm:"full", plank:210, row:108},
-    Advanced:     {kbdl:50, pushups:50, puForm:"full", plank:240, row:100},
-  },
+// STANDARDS v2 — Dec 15, 2026 (Justin approved). One standardized test for
+// everyone (a bridge to healthcare): KB deadlift = reps in 60s with a 24 kg KB
+// or 50 lb DB, push-ups = FULL reps in 60s, plank = seconds (capped at 3:00),
+// row = 500m time in seconds (lower = better). What changes by avatar/level is
+// only the number to hit. Knee push-ups and elevated / lighter deadlifts are
+// recorded as MODIFIED and never pass a rung. Beating rung 12 unlocks the
+// heavier bell and bench press as EXTRA tests (the standard battery continues).
+// Guardrails (tests/standards_v2.test.mjs): every rung harder than the one
+// below, graduation never goes down, same bell for everyone.
+const MRS_STANDARDS_VERSION = 'v2';
+const MRS_STD_BELL = '24 kg KB or 50 lb DB';
+const MRS_LADDER = [null,
+  {kbdl:12, pushups:8,  plank:45,  row:170},   // 1  Builder · OG Beginner
+  {kbdl:16, pushups:11, plank:60,  row:162},   // 2  Builder · OG Intermediate
+  {kbdl:20, pushups:14, plank:75,  row:155},   // 3  Builder · OG Advanced
+  {kbdl:24, pushups:17, plank:90,  row:148},   // 4  Comeback · Built Different Beginner
+  {kbdl:28, pushups:20, plank:105, row:142},   // 5  Comeback · Built Different Intermediate
+  {kbdl:32, pushups:23, plank:120, row:136},   // 6  Comeback · Built Different Advanced
+  {kbdl:36, pushups:27, plank:135, row:130},   // 7  Workhorse Beginner
+  {kbdl:40, pushups:31, plank:150, row:125},   // 8  Workhorse Intermediate
+  {kbdl:44, pushups:35, plank:165, row:120},   // 9  Workhorse Advanced
+  {kbdl:48, pushups:40, plank:180, row:115},   // 10 Apex Beginner
+  {kbdl:53, pushups:45, plank:180, row:110},   // 11 Apex Intermediate (plank capped)
+  {kbdl:58, pushups:50, plank:180, row:105},   // 12 Apex Advanced (plank capped)
+];
+const MRS_RUNG = {
+  Builder:           {Beginner:1,  Intermediate:2,  Advanced:3},
+  OG:                {Beginner:1,  Intermediate:2,  Advanced:3},
+  Comeback:          {Beginner:4,  Intermediate:5,  Advanced:6},
+  'Built Different': {Beginner:4,  Intermediate:5,  Advanced:6},
+  Workhorse:         {Beginner:7,  Intermediate:8,  Advanced:9},
+  Apex:              {Beginner:10, Intermediate:11, Advanced:12},
 };
+const MRS_STANDARDS = {};
+Object.keys(MRS_RUNG).forEach(function (av) { MRS_STANDARDS[av] = {};
+  Object.keys(MRS_RUNG[av]).forEach(function (lv) { var r = MRS_RUNG[av][lv];
+    MRS_STANDARDS[av][lv] = Object.assign({rung:r, puForm:'full', kbForm:'standard'}, MRS_LADDER[r]); }); });
 
 // ── AVATAR PROGRESSION TRACKS ──────────────────────────────────
 const MRS_PROGRESSION = {
@@ -615,7 +611,7 @@ const MRS_PROGRESSION = {
   OG: {
     Beginner:     {next:"OG",             nextLevel:"Intermediate"},
     Intermediate: {next:"OG",             nextLevel:"Advanced"},
-    Advanced:     {next:"options",        options:["Comeback","Workhorse"], nextLevel:"Beginner", note:"Coach selects: Comeback or Workhorse based on graduation numbers"},
+    Advanced:     {next:"Comeback",        nextLevel:"Beginner", note:"Graduates to Comeback Beginner (Standards v2)"},
   },
   "Built Different": {
     Beginner:     {next:"Built Different", nextLevel:"Intermediate"},
@@ -643,6 +639,8 @@ function assessGraduation(client, record) {
   const plank   = parseFloat(record.plank)   || 0;
   const row     = parseFloat(record.row)     || 0;
   const putype  = record.putype || null;
+  // v2: an elevated / lighter deadlift is recorded as modified and does not pass
+  const kbMod   = /elevated|lighter|modified/i.test(record.kbtype || '');
 
   // Push-up form: if standard requires full, knee reps do not count
   const puPassed = std.puForm === "knee"
@@ -650,7 +648,7 @@ function assessGraduation(client, record) {
     : (putype === "Full" || putype === "full") && pushups >= std.pushups;
 
   const metrics = {
-    kbdl:   {val:kbdl,    target:std.kbdl,    passed:kbdl >= std.kbdl,              pct:std.kbdl > 0    ? Math.round(kbdl/std.kbdl*100)       : 0},
+    kbdl:   {val:kbdl,    target:std.kbdl,    passed:!kbMod && kbdl >= std.kbdl,   modified:kbMod, pct:std.kbdl > 0    ? Math.round(kbdl/std.kbdl*100)       : 0},
     pushups:{val:pushups, target:std.pushups,  passed:puPassed,                       pct:std.pushups > 0 ? Math.round(pushups/std.pushups*100)   : 0, formRequired:std.puForm},
     plank:  {val:plank,   target:std.plank,   passed:plank >= std.plank,             pct:std.plank > 0   ? Math.round(plank/std.plank*100)       : 0},
     row:    {val:row,     target:std.row,     passed:row > 0 && row <= std.row,      pct:row > 0         ? Math.round(std.row/row*100)           : 0},
@@ -907,7 +905,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=96';
+var MRS_COACH_V = 'v=97';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -1350,7 +1348,7 @@ function calcPSS(record, gender) {
   const g = (gender || 'M').toUpperCase() === 'F' ? 'F' : 'M';
 
   // ── PERFORMANCE SCORE ──────────────────────────────────────────
-  // KB Deadlift — reps in 60s at 24kg (M) / 16kg (F)
+  // KB Deadlift — reps in 60s at 24 kg KB / 50 lb DB (Standards v2; older tests: 24 kg M / 16 kg F)
   function scoreKBDL(reps) {
     if (!reps || isNaN(reps)) return null;
     const r = parseFloat(reps);
@@ -2364,6 +2362,7 @@ const MEASURE_FIELDS = [
   {key:'kbdl',   label:'KB Deadlift',   unit:'reps',lowerBetter:false, calculated:false},
   {key:'pushups',label:'Push-Ups',      unit:'reps',lowerBetter:false, calculated:false},
   {key:'putype', label:'Push-Up Type',  unit:'',    lowerBetter:false, calculated:false},
+  {key:'kbtype', label:'Deadlift Type', unit:'',    lowerBetter:false, calculated:false},
   {key:'row',    label:'500m Row',      unit:'sec', lowerBetter:true,  calculated:false},
   {key:'plank',  label:'Plank',         unit:'sec', lowerBetter:false, calculated:false},
   {key:'bodyfat',label:'Body Fat',      unit:'%',   lowerBetter:true,  calculated:false},
@@ -2393,7 +2392,7 @@ function openMeasure(clientId, checkpoint) {
   const c = data.clients.find(x => x.id === clientId);
   const existing = c.measurements?.[measureCheckpoint] || {};
   document.getElementById('measureModal').innerHTML = `
-    <div style="position:relative;display:flex;flex-direction:column;max-height:88vh;overflow:hidden;border-radius:18px">
+    <div style="position:relative;display:flex;flex-direction:column;max-height:88vh;overflow:hidden;border-radius:18px;background:var(--black-3);border:1px solid var(--border-2);width:100%;max-width:540px">
       <div style="padding:1.1rem 1.25rem .75rem;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:space-between">
         <div class="modal-title" style="margin-bottom:0">${CP_LABELS[measureCheckpoint]} — ${c.name}</div>
         <button class="modal-close" onclick="closeMeasure()" style="font-size:24px;padding:4px 8px">×</button>
@@ -2405,11 +2404,11 @@ function openMeasure(clientId, checkpoint) {
           'Week 8 graduation. The full story. Compare against intake and Week 4.'
         }</p>
         <div class="form-grid">
-          ${MEASURE_FIELDS.filter(f=>!f.calculated&&f.key!=='putype').map(f=>`
+          ${MEASURE_FIELDS.filter(f=>!f.calculated&&f.key!=='putype'&&f.key!=='kbtype').map(f=>`
             <div class="form-field">
               <div class="form-label">${f.label}${f.unit?' ('+f.unit+')':''}</div>
               ${f.key==='kbdl'
-                ? `<input type="number" id="mf-${f.key}" value="${existing[f.key]||''}" placeholder="Reps in 60s · 24kg KB (M) / 16kg KB (F)">`
+                ? `<input type="number" id="mf-${f.key}" value="${existing[f.key]||''}" placeholder="Reps in 60s · 24 kg KB or 50 lb DB">`
                 : f.key==='rhr'
                 ? `<input type="number" id="mf-${f.key}" value="${existing[f.key]||''}" placeholder="e.g. 68 — measure resting, before getting up">`
                 : f.key==='bp'
@@ -2422,6 +2421,14 @@ function openMeasure(clientId, checkpoint) {
             <select id="mf-putype">
               <option value="Full" ${(existing.putype||'Full')==='Full'?'selected':''}>Full</option>
               <option value="Knee" ${existing.putype==='Knee'?'selected':''}>Knee (Modified)</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <div class="form-label">Deadlift Type</div>
+            <select id="mf-kbtype">
+              <option value="Standard" ${(existing.kbtype||'Standard')==='Standard'?'selected':''}>Standard · 24 kg KB / 50 lb DB</option>
+              <option value="Elevated" ${existing.kbtype==='Elevated'?'selected':''}>Elevated (Modified)</option>
+              <option value="Lighter" ${existing.kbtype==='Lighter'?'selected':''}>Lighter weight (Modified)</option>
             </select>
           </div>
           <div class="form-field" style="grid-column:1/-1">
@@ -2447,7 +2454,7 @@ function saveMeasurements() {
   const c = data.clients.find(x => x.id === measureClientId);
   if (!c) return;
   if (!c.measurements || Array.isArray(c.measurements)) c.measurements = {};
-  const record = {date: Date.now()};
+  const record = {date: Date.now(), std: MRS_STANDARDS_VERSION};   // v2: which standards this test was taken under
   MEASURE_FIELDS.filter(f=>!f.calculated).forEach(f => {
     const val = document.getElementById('mf-'+f.key)?.value.trim();
     if (val) record[f.key] = val;
@@ -5134,7 +5141,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=96';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=97';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -5545,7 +5552,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=96',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=97',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -8529,7 +8536,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=96';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=97';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
