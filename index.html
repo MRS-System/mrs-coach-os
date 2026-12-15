@@ -907,7 +907,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=93';
+var MRS_COACH_V = 'v=94';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -5134,7 +5134,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=93';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=94';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -5265,6 +5265,95 @@ async function mirrorAllClientsDaily() {
   return n;
 }
 window.addEventListener('load', function () { setTimeout(function () { mirrorAllClientsDaily().catch(function () {}); }, 6000); });
+
+// ── v=94: the coach app READS the database back (migration step 6b-1, shadow) ──
+// On open (signed in, at most every 6 hours) every linked client is read back FROM
+// the database and compared with this phone — profile, programs, active program,
+// measurements, and the last 14 days of check-ins, meals and workout logs. Nothing
+// on screen changes and nothing is written to either copy: the phone stays the real
+// copy. Only the result (match / which fields differ, no client data) is saved, in
+// mrs_coach_dbread_v1 and in coach_shadow (owner-only) for the daily check.
+var COACH_DBREAD_KEY = 'mrs_coach_dbread_v1';
+function shadowCanon(v) { return JSON.stringify(v, function (k, x) { return x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce(function (o, y) { o[y] = x[y]; return o; }, {}) : x; }); }
+function shadowEmpty(v) { return v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length); }
+function shadowSame(a, b) { return (shadowEmpty(a) && shadowEmpty(b)) || shadowCanon(a) === shadowCanon(b); }
+// Pure: phone client + its database rows → list of differing fields ([] = match).
+function coachShadowDiff(c, rows, cut, today) {
+  var out = [], r = rows.client;
+  if (!r) return ['missing in database'];
+  [['name', 'name'], ['email', 'email'], ['phone', 'phone'], ['age', 'age'], ['gender', 'gender'], ['avatar', 'avatar'], ['level', 'level'],
+   ['freq', 'freq'], ['goal', 'goal'], ['clientType', 'client_type'], ['cohort', 'cohort'], ['challengeBlockId', 'challenge_block_id'],
+   ['flags', 'flags'], ['intake', 'intake']].forEach(function (f) {
+    var a = c[f[0]], b = r[f[1]];
+    if (f[0] === 'clientType') a = a || '1on1';
+    if (f[0] === 'age' && a != null && b != null) { a = String(a); b = String(b); }
+    if (!shadowSame(a, b)) out.push('profile.' + f[0]); });
+  var dp = {}; (rows.programs || []).forEach(function (p) { dp[p.id] = p; });
+  (c.programs || []).forEach(function (p) {
+    var q = dp[p.id]; if (!q) { out.push('program missing'); return; }
+    if (!shadowSame(p.title || null, q.title) || !shadowSame(p.block1 || null, q.block1) || !shadowSame(p.block2 || null, q.block2) || !!p.block1Only !== !!q.block1_only) out.push('program content'); });
+  if (Object.keys(dp).some(function (id) { return !(c.programs || []).some(function (p) { return p.id === id; }); })) out.push('program extra in database');
+  var act = (c.programs || []).some(function (p) { return p.id === c.activeProgramId; }) ? c.activeProgramId : null;
+  if ((r.active_program_id || null) !== act) out.push('active program');
+  var cm = c.measurements && !Array.isArray(c.measurements) ? c.measurements : {}, dm = {};
+  (rows.measurements || []).forEach(function (m) { dm[m.checkpoint] = m.data; });
+  Object.keys(cm).forEach(function (k) { var rec = cm[k]; if (!rec || typeof rec !== 'object') return; var v = Object.assign({}, rec); delete v.date; if (!shadowSame(v, dm[k])) out.push('measurement ' + k); });
+  // last 14 days written by the CLIENT app (today excluded: still being filled in)
+  var days = {}, meals = {}, logs = [];
+  (c.weeklyData || []).forEach(function (w) {
+    Object.keys(w.checkins || {}).forEach(function (d) { var ci = w.checkins[d]; if (!ci || d < cut || d >= today) return;
+      var a = Object.assign({}, ci); delete a.meals; delete a.barcodeItems; delete a.ts; days[d] = Object.assign(days[d] || {}, a);
+      (ci.meals || []).forEach(function (m) { if (m && m.ts != null) meals['photo' + m.ts] = 1; });
+      (ci.barcodeItems || []).forEach(function (m) { if (m && m.ts != null) meals['barcode' + m.ts] = 1; }); });
+    [['mealScans', 'photo'], ['barcodeScans', 'barcode']].forEach(function (k) { Object.keys(w[k[0]] || {}).forEach(function (d) { if (d < cut || d >= today) return;
+      (w[k[0]][d] || []).forEach(function (m) { if (m && m.ts != null) meals[k[1] + m.ts] = 1; }); }); });
+    Object.keys(w.slotLogs || {}).forEach(function (sid) { var L = w.slotLogs[sid] || {}; Object.keys(L).forEach(function (k) {
+      if (k === '_doneAt' || k === '_sessionDone') return; var v = L[k];
+      if (v && v.ts && pacificYmd(v.ts) >= cut && pacificYmd(v.ts) < today) logs.push({ sid: sid, slot: k, v: v }); }); });
+  });
+  var dd = {}; (rows.checkins || []).forEach(function (x) { dd[x.day] = x.answers || {}; });
+  var nd = 0, nm = 0, nl = 0;
+  Object.keys(days).forEach(function (d) { var a = days[d]; if (!Object.keys(a).length) return;
+    if (!dd[d] || Object.keys(a).some(function (k) { return !shadowSame(a[k], dd[d][k]); })) nd++; });
+  var dmeals = {}; (rows.meals || []).forEach(function (m) { dmeals[m.kind + m.ts] = 1; });
+  Object.keys(meals).forEach(function (k) { if (!dmeals[k]) nm++; });
+  // a database copy that is the same OR newer (client edited it since the phone last pulled the week) is fine
+  logs.forEach(function (l) { if (!(rows.logs || []).some(function (x) { return x.session_id === l.sid && x.slot_key === l.slot && (shadowSame(x.data, l.v) || (x.data && +x.data.ts > +l.v.ts)); })) nl++; });
+  if (nd) out.push(nd + ' check-in days');
+  if (nm) out.push(nm + ' meals');
+  if (nl) out.push(nl + ' workout logs');
+  return out;
+}
+async function coachDbShadow(force) {
+  var note = {}; try { note = JSON.parse(localStorage.getItem(COACH_DBREAD_KEY) || '{}'); } catch (e) {}
+  if (!force && note.at && Date.now() - note.at < 6 * 36e5 && note.v === MRS_COACH_V) return null;
+  if (navigator.onLine === false) return null;
+  var sb = sbClient(); if (!sb) return null;
+  var sess = (await sb.auth.getSession()).data; if (!sess || !sess.session) return null;
+  var now = Date.now(), cut = pacificYmd(now - 14 * 864e5), today = pacificYmd(now), res;
+  try {
+    var ck = function (r) { if (r && r.error) throw new Error(r.error.message || 'database error'); return r.data || []; };
+    var linked = (db().clients || []).filter(function (c) { return c.portalBlobId; }), ids = linked.map(function (c) { return c.id; });
+    var R = await Promise.all([
+      sb.from('clients').select('*').in('id', ids),
+      sb.from('programs').select('id,client_id,title,block1,block2,block1_only').in('client_id', ids).is('deleted_at', null),
+      sb.from('measurements').select('client_id,checkpoint,data').in('client_id', ids).is('program_id', null),
+      sb.from('checkins').select('client_id,day,answers').in('client_id', ids).gte('day', cut).range(0, 9999),
+      sb.from('meals').select('client_id,kind,ts').in('client_id', ids).gte('day', cut).range(0, 9999),
+      sb.from('session_logs').select('client_id,session_id,slot_key,data').in('client_id', ids).gte('logged_at', new Date(now - 16 * 864e5).toISOString()).range(0, 9999)]);
+    var T = R.map(ck), by = function (list, id) { return list.filter(function (x) { return x.client_id === id; }); };
+    var diffs = {}, match = 0;
+    linked.forEach(function (c) {
+      var d = coachShadowDiff(c, { client: T[0].find(function (x) { return x.id === c.id; }), programs: by(T[1], c.id), measurements: by(T[2], c.id),
+        checkins: by(T[3], c.id), meals: by(T[4], c.id), logs: by(T[5], c.id) }, cut, today);
+      if (d.length) diffs[c.id] = d; else match++; });
+    res = { clients: linked.length, match: match, diffs: diffs, error: null };
+  } catch (e) { res = { clients: null, match: null, diffs: null, error: String(e && e.message || e).slice(0, 160) }; }
+  try { localStorage.setItem(COACH_DBREAD_KEY, JSON.stringify({ at: now, v: MRS_COACH_V, result: res })); } catch (e) {}
+  try { await sb.from('coach_shadow').upsert({ owner: sess.session.user.id, at: new Date(now).toISOString(), app_v: MRS_COACH_V, result: res }, { onConflict: 'owner' }); } catch (e) {}
+  return res;
+}
+window.addEventListener('load', function () { setTimeout(function () { coachDbShadow().catch(function () {}); }, 20000); });
 
 function schedulePortalPush(clientId) {
   if (!clientId) return;
@@ -5456,7 +5545,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=93',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=94',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -8440,7 +8529,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=93';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=94';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
