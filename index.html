@@ -953,7 +953,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=104';
+var MRS_COACH_V = 'v=105';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -6285,7 +6285,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=104';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=105';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -6697,7 +6697,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=104',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=105',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -8780,7 +8780,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=104';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=105';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
@@ -9594,8 +9594,16 @@ function ipTodayLabel(c) {
 function ipEligible(c) { return c.status !== 'inactive' && !isChallengeClient(c) && (c.programs || []).length; }
 
 function renderInPerson(clientId) {
-  if (typeof clientId === 'string') IP.clientId = clientId;
   const el = document.getElementById('inpersonContent'); if (!el) return;
+  try { ipRender(clientId, el); }
+  catch (e) {   // never a blank screen: say what happened and go back to the list
+    IP.clientId = null; IP.pick = null;
+    try { ipRenderList(el); } catch (e2) { el.innerHTML = ''; }
+    el.insertAdjacentHTML('afterbegin', '<div class="card" style="border-color:var(--red);color:var(--red);font-size:13px">Couldn\u2019t open that session (' + esc(String(e && e.message || e).slice(0, 80)) + '). Send Claude a screenshot.</div>');
+  }
+}
+function ipRender(clientId, el) {
+  if (typeof clientId === 'string') { IP.clientId = clientId; IP.pick = null; }
   if (!IP.clientId) return ipRenderList(el);
   const c = ipClient(IP.clientId); if (!c) { IP.clientId = null; return ipRenderList(el); }
   if (c.inPerson && c.inPerson.draft) return ipRenderLog(el, c);
@@ -9633,7 +9641,7 @@ function ipRenderPreview(el, c, pickSid) {
   if (!list.length) { el.innerHTML = head + '<div class="card">This program has no sessions in the A–F format the tracker can read.</div>'; return; }
   const s = list.find(x => x.sid === (pickSid || IP.pick)) || ipNext(c, p, list, done) || list[0];
   IP.pick = s.sid;
-  const prev = (c.inPerson.sessions || {})[ipRecKey(p, s.sid)];
+  const prev = ((c.inPerson || {}).sessions || {})[ipRecKey(p, s.sid)];   // a client never coached in person has no record yet
   const rows = s.slots.map(sl => { const l = ipLastText(ipLast(c, sl.exercise));
     return '<div style="display:flex;gap:.7rem;padding:.55rem 0;border-bottom:1px solid var(--border)"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold);width:16px">' + esc(sl.letter) + '</div><div><div style="font-weight:700;font-size:13px">' + esc(sl.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + esc(sl.spec) + '</div>' + (l ? '<div style="font-size:11px;color:var(--green-br)">' + esc(l) + '</div>' : '') + '</div></div>'; }).join('');
   el.innerHTML = head
@@ -9675,8 +9683,9 @@ function ipNote(v) { ipDraftSet(d => { d.note = String(v).slice(0, 500); }); }
 // Swap for this session only: same library slot, safe for the client's injuries and avatar.
 function ipSwapOptions(c, name) {
   const lib = (typeof MRS_EXERCISE_LIB !== 'undefined' && MRS_EXERCISE_LIB.exercises) || [], cur = lib.find(e => e.name.toLowerCase() === String(name).toLowerCase());
+  if (!cur || cur.slot === 'Bonus') return [];   // not in the library (e.g. athletic moves): no swap list, so nothing unscreened is offered
   const flags = clientFlags(c);
-  return lib.filter(e => e.name !== name && e.slot !== 'Bonus' && (!cur || e.slot === cur.slot)
+  return lib.filter(e => e.name !== name && e.slot !== 'Bonus' && e.slot === cur.slot
     && !flags.some(f => (e.injuries || {})[f] === 'avoid') && (!c.avatar || (e.avatars || {})[c.avatar] !== 'avoid')).map(e => e.name);
 }
 function ipSwap(key, v) { if (!v) return; ipDraftSet(d => { d.slots[key].exercise = v; }); renderInPerson(); }
