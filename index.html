@@ -905,7 +905,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=100';
+var MRS_COACH_V = 'v=101';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -6204,7 +6204,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=100';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=101';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -6615,7 +6615,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=100',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=101',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -6913,7 +6913,7 @@ function buildCheckinsPanel(c) {
       const day = w.bonusLogs[d] || {}, ks = ['arms', 'core', 'mobility'].filter(k => day[k]);
       if (!ks.length) return '';
       const dn = new Date(d + 'T00:00').toLocaleDateString('en-US', {weekday:'short'});
-      return `<div style="font-size:11px;color:var(--dim-2);padding:2px 0">${esc(dn)} · ${ks.map(k => BONUS_NAMES[k]).join(' + ')} <span style="color:var(--dim)">· ${ks.reduce((n, k) => n + ((day[k].exercises || []).length), 0)} exercises</span></div>`;
+      return `<div style="font-size:11px;color:var(--dim-2);padding:2px 0">${esc(dn)} · ${ks.map(k => BONUS_NAMES[k]).join(' + ')} <span style="color:var(--dim)">· ${ks.some(k => Array.isArray(day[k].done)) ? ks.reduce((n, k) => n + ((day[k].done || []).length), 0) + ' of ' : ''}${ks.reduce((n, k) => n + ((day[k].exercises || []).length), 0)} exercises${ks.some(k => Array.isArray(day[k].done)) ? ' ticked' : ''}</span></div>`;
     }).join('');
 
     const scans = w.mealScans || {};
@@ -8681,7 +8681,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=100';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=101';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
