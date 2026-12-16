@@ -560,6 +560,7 @@ const DB_KEY = 'mrs_coach_os_v1';
 // only the number to hit. Knee push-ups and elevated / lighter deadlifts are
 // recorded as MODIFIED and never pass a rung. Beating rung 12 unlocks the
 // heavier bell and bench press as EXTRA tests (the standard battery continues).
+// (Dec 15: unlocked by passing all 4 tests of your OWN rung — see MRS_UNLOCK.)
 // Guardrails (tests/standards_v2.test.mjs): every rung harder than the one
 // below, graduation never goes down, same bell for everyone.
 const MRS_STANDARDS_VERSION = 'v2';
@@ -590,6 +591,45 @@ const MRS_STANDARDS = {};
 Object.keys(MRS_RUNG).forEach(function (av) { MRS_STANDARDS[av] = {};
   Object.keys(MRS_RUNG[av]).forEach(function (lv) { var r = MRS_RUNG[av][lv];
     MRS_STANDARDS[av][lv] = Object.assign({rung:r, puForm:'full', kbForm:'standard'}, MRS_LADDER[r]); }); });
+
+// ── UNLOCKED TESTS (Justin approved Dec 15) ─────────────────────
+// Extra tests after passing all 4 standard tests for your rung. They never
+// change the rung; they show what level the client reaches on heavier work.
+// Heavy bell: 32 kg KB or 70 lb DB, reps in 60s (targets ≈ 75% of the 24 kg
+// rung target). Bench: barbell, max reps in 60s at men 75% / women 50% of
+// bodyweight (rounded to 5 lb); same rep targets for both. Who: 18+, or
+// 16–17 with the coach present; under 16 = standard test only. Starting
+// numbers — recalibrate after the first 10 men's and women's bench results.
+const MRS_UNLOCK = {
+  bell: '32 kg KB or 70 lb DB',
+  benchPct: { M: 0.75, F: 0.50 },
+  kbheavy: [null, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 40, 44],
+  bench:   [null, 4,  6,  8, 10, 12, 14, 16, 18, 20, 22, 25, 28],
+};
+function unlockBenchLbs(client, weightLbs) {
+  const w = parseFloat(weightLbs); if (!(w > 0)) return null;
+  const pct = MRS_UNLOCK.benchPct[(client && client.gender) === 'F' ? 'F' : 'M'];
+  return Math.round(w * pct / 5) * 5;
+}
+// Highest rung whose target the value meets (0 = below rung 1).
+function unlockLevel(key, val) {
+  const v = parseFloat(val), t = MRS_UNLOCK[key]; if (!(v > 0) || !t) return 0;
+  let r = 0; for (let i = 1; i < t.length; i++) if (v >= t[i]) r = i; return r;
+}
+// Can this client's unlocked results on this record count? {ok, why}
+function unlockStatus(client, record) {
+  if (!client || !record) return { ok:false, why:'No test record' };
+  const age = parseInt(client.age, 10);
+  if (!(age > 0)) return { ok:false, why:'Add their age first' };
+  if (age < 16) return { ok:false, why:'Under 16: standard test only' };
+  if (age < 18 && record.unlockcoach !== 'yes') return { ok:false, why:'Age 16–17: counts only with you present' };
+  const m = client.measurements && !Array.isArray(client.measurements) ? client.measurements : {};
+  const order = ['intake', 'week4', 'week8'], cur = order.find(k => m[k] === record) || null;
+  const recs = cur ? order.slice(0, order.indexOf(cur) + 1).map(k => m[k]).filter(Boolean) : [record];
+  if (!recs.some(r => { const g = assessGraduation(client, r); return g && g.passed; }))
+    return { ok:false, why:'Unlocks after passing all 4 standard tests' };
+  return { ok:true, why:'' };
+}
 
 // ── AVATAR PROGRESSION TRACKS ──────────────────────────────────
 const MRS_PROGRESSION = {
@@ -905,7 +945,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=101';
+var MRS_COACH_V = 'v=102';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -2373,6 +2413,11 @@ const MEASURE_FIELDS = [
   {key:'putype', label:'Push-Up Type',  unit:'',    lowerBetter:false, calculated:false},
   {key:'kbtype', label:'Deadlift Type', unit:'',    lowerBetter:false, calculated:false},
   {key:'row',    label:'500m Row',      unit:'sec', lowerBetter:true,  calculated:false},
+  {key:'kbheavy',label:'Heavy KB Deadlift (32 kg)', unit:'reps', lowerBetter:false, calculated:false, unlock:true},
+  {key:'bench',  label:'Bench Press (60s)', unit:'reps', lowerBetter:false, calculated:false, unlock:true},
+  {key:'benchlb',label:'Bench Weight',  unit:'lbs', lowerBetter:false, calculated:true,  unlock:true},
+  {key:'unlockcoach', label:'Coach Present', unit:'', lowerBetter:false, calculated:false, unlock:true, flag:true},
+  {key:'unlockna',    label:'Unlocked: Equipment N/A', unit:'', lowerBetter:false, calculated:false, unlock:true, flag:true},
   {key:'plank',  label:'Plank',         unit:'sec', lowerBetter:false, calculated:false},
   {key:'bodyfat',label:'Body Fat',      unit:'%',   lowerBetter:true,  calculated:false},
   {key:'smm',    label:'Muscle Mass (SMM)', unit:'lbs', lowerBetter:false, calculated:false},
@@ -2413,7 +2458,7 @@ function openMeasure(clientId, checkpoint) {
           'Week 8 graduation. The full story. Compare against intake and Week 4.'
         }</p>
         <div class="form-grid">
-          ${MEASURE_FIELDS.filter(f=>!f.calculated&&f.key!=='putype'&&f.key!=='kbtype').map(f=>`
+          ${MEASURE_FIELDS.filter(f=>!f.calculated&&!f.unlock&&f.key!=='putype'&&f.key!=='kbtype').map(f=>`
             <div class="form-field">
               <div class="form-label">${f.label}${f.unit?' ('+f.unit+')':''}</div>
               ${f.key==='kbdl'
@@ -2440,6 +2485,7 @@ function openMeasure(clientId, checkpoint) {
               <option value="Lighter" ${existing.kbtype==='Lighter'?'selected':''}>Lighter weight (Modified)</option>
             </select>
           </div>
+          ${unlockFormHtml(c, existing)}
           <div class="form-field" style="grid-column:1/-1">
             <div class="form-label" style="color:var(--gold)">Waist-Hip Ratio — Auto-calculated from Waist ÷ Hips</div>
             <div style="background:var(--black-4);border:1px solid var(--border);border-radius:9px;padding:9px 12px;font-size:13px;color:var(--dim-2)">${existing.waist&&existing.hips?(parseFloat(existing.waist)/parseFloat(existing.hips)).toFixed(3)+' (auto)':'Will calculate when Waist and Hips are entered'}</div>
@@ -2454,6 +2500,25 @@ function openMeasure(clientId, checkpoint) {
   document.getElementById('measureModal').classList.add('active');
 }
 
+// Unlocked tests section of the test form (Dec 15).
+function unlockFormHtml(c, existing) {
+  const age = parseInt(c.age, 10), youth = age >= 16 && age < 18, under = age > 0 && age < 16;
+  const m = c.measurements && !Array.isArray(c.measurements) ? c.measurements : {};
+  const lastW = existing.weight || (m.week4 && m.week4.weight) || (m.intake && m.intake.weight) || '';
+  const lbs = unlockBenchLbs(c, lastW), pct = Math.round(MRS_UNLOCK.benchPct[c.gender === 'F' ? 'F' : 'M'] * 100);
+  const box = (id, on, label) => `<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim-2);cursor:pointer"><input type="checkbox" id="mf-${id}" ${on ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--gold)"> ${label}</label>`;
+  return `<div class="form-field" id="unlockSection" style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:12px;margin-top:4px">
+      <div class="form-label" style="color:var(--gold)">Unlocked tests · optional extras</div>
+      <div style="font-size:11px;color:var(--dim);line-height:1.55;margin:2px 0 10px">Only after passing all 4 standard tests above. ${under ? '<b style="color:var(--red)">Under 16: skip — standard test only.</b>' : youth ? 'Age 16–17: tick "Coach present" or it won\'t count.' : 'Adults.'} They never change the rank.</div>
+      <div class="form-grid" ${under ? 'style="opacity:.45;pointer-events:none"' : ''}>
+        <div class="form-field"><div class="form-label">Heavy KB Deadlift (reps)</div><input type="number" id="mf-kbheavy" value="${existing.kbheavy||''}" placeholder="Reps in 60s · ${MRS_UNLOCK.bell}"></div>
+        <div class="form-field"><div class="form-label">Bench Press (reps)</div><input type="number" id="mf-bench" value="${existing.bench||''}" placeholder="Reps in 60s · ${lbs ? lbs + ' lb bar' : pct + '% of bodyweight'}"></div>
+      </div>
+      <div style="font-size:11px;color:var(--dim);margin:6px 0 8px">Bench bar = ${pct}% of bodyweight${lbs ? ' → <b style="color:var(--white)">' + lbs + ' lb</b> at ' + esc(lastW) + ' lb' : ' (enter Weight above)'}. Bar touches chest, full lockout, no bounce, hips down. Spotter behind the bar. Stop if form breaks.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px">${youth ? box('unlockcoach', existing.unlockcoach === 'yes', 'Coach present') : ''}${box('unlockna', existing.unlockna === 'yes', 'Equipment not available')}</div>
+    </div>`;
+}
+
 function closeMeasure() {
   document.getElementById('measureModal').classList.remove('active');
 }
@@ -2465,9 +2530,14 @@ function saveMeasurements() {
   if (!c.measurements || Array.isArray(c.measurements)) c.measurements = {};
   const record = {date: Date.now(), std: MRS_STANDARDS_VERSION};   // v2: which standards this test was taken under
   MEASURE_FIELDS.filter(f=>!f.calculated).forEach(f => {
-    const val = document.getElementById('mf-'+f.key)?.value.trim();
+    const el = document.getElementById('mf-'+f.key);
+    if (f.flag) { if (el && el.checked) record[f.key] = 'yes'; return; }   // unlocked-test checkboxes
+    const val = el?.value.trim();
     if (val) record[f.key] = val;
   });
+  // Unlocked tests: record the bar weight used; under 16 never records them
+  if (parseInt(c.age, 10) > 0 && parseInt(c.age, 10) < 16) { delete record.kbheavy; delete record.bench; }
+  if (record.bench) { const lb = unlockBenchLbs(c, record.weight); if (lb) record.benchlb = String(lb); }
   // Auto-calculate WHR
   const whr = calcWHR(record);
   if (whr) record.whr = whr;
@@ -2496,7 +2566,7 @@ function buildMeasureTable(c) {
     week4: enrichRecord(m.week4),
     week8: enrichRecord(m.week8),
   };
-  const rows = MEASURE_FIELDS.map(f => {
+  const rows = MEASURE_FIELDS.filter(f => !f.flag && !(f.unlock && !checkpoints.some(cp => m[cp] && m[cp][f.key]))).map(f => {   // unlocked rows only once used
     const cells = checkpoints.map(cp => {
       if (!m[cp]) return `<td style="color:var(--dim);font-size:11px;text-align:center;padding:.45rem .5rem;border-left:1px solid var(--border)">—</td>`;
       const val = em[cp]?.[f.key] || '—';
@@ -6179,7 +6249,7 @@ function viewSavedProgram(progId, clientId) {
   if (!p) return;
 
   const full = p.block1 + (p.block2 ? '\n\n---\n\n' + p.block2 : '');
-  const viewCSS = `*{box-sizing:border-box;margin:0;padding:0}body{font-family:Barlow,sans-serif;max-width:780px;margin:0 auto;padding:32px 28px;font-size:12.5px;line-height:1.75;color:#1a1a1a;background:#fff}h1{font-family:Bebas Neue,sans-serif;font-size:26px;letter-spacing:.05em;border-bottom:2px solid #0f0f0c;padding-bottom:6px;margin:24px 0 8px;color:#0f0f0c}h2{font-family:Bebas Neue,sans-serif;font-size:19px;letter-spacing:.04em;margin:20px 0 6px;color:#0f0f0c;border-left:3px solid #c9a227;padding-left:10px}h3{font-family:Barlow Condensed,sans-serif;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#c9a227;margin:14px 0 4px}strong{font-weight:700}em{font-style:italic;color:#666}hr{border:none;border-top:1px solid #e8e5db;margin:16px 0}.session-block{page-break-inside:avoid;break-inside:avoid;margin-bottom:12px;padding:10px 12px;border:1px solid #f0ede4;border-radius:6px;background:#fdfcfa}.footer{margin-top:32px;padding-top:10px;border-top:1px solid #e8e5db;font-size:9px;color:#aaa;text-align:center;font-family:Barlow Condensed,sans-serif;letter-spacing:.1em;text-transform:uppercase}.print-btn{position:fixed;top:1rem;right:1rem;padding:.5rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:16px;letter-spacing:.08em;cursor:pointer}@media print{.print-btn{display:none}.session-block{page-break-inside:avoid}}@page{size:letter;margin:.5in .6in}`;
+  const viewCSS = `*{box-sizing:border-box;margin:0;padding:0}body{font-family:Barlow,sans-serif;max-width:780px;margin:0 auto;padding:32px 28px;font-size:12.5px;line-height:1.75;color:#1a1a1a;background:#fff}h1{font-family:Bebas Neue,sans-serif;font-size:26px;letter-spacing:.05em;border-bottom:2px solid #0f0f0c;padding-bottom:6px;margin:24px 0 8px;color:#0f0f0c}h2{font-family:Bebas Neue,sans-serif;font-size:19px;letter-spacing:.04em;margin:20px 0 6px;color:#0f0f0c;border-left:3px solid #c9a227;padding-left:10px}h3{font-family:Barlow Condensed,sans-serif;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#c9a227;margin:14px 0 4px}strong{font-weight:700}em{font-style:italic;color:#666}hr{border:none;border-top:1px solid #e8e5db;margin:16px 0}.session-block{page-break-inside:avoid;break-inside:avoid;margin-bottom:12px;padding:10px 12px;border:1px solid #f0ede4;border-radius:6px;background:#fdfcfa}.footer{margin-top:32px;padding-top:10px;border-top:1px solid #e8e5db;font-size:9px;color:#aaa;text-align:center;font-family:Barlow Condensed,sans-serif;letter-spacing:.1em;text-transform:uppercase}.print-btn{position:fixed;bottom:1rem;right:1rem;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:9;padding:.5rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:16px;letter-spacing:.08em;cursor:pointer}@media print{.print-btn{display:none}.session-block{page-break-inside:avoid}}@page{size:letter;margin:.5in .6in}`;
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Metabolic Rebuild System™ — ${c.name}</title><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet"><style>${viewCSS}</style></head><body><button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">Print / PDF</button>${rmdPrint(full)}<div class="footer">Generated ${new Date(p.date).toLocaleDateString()} · Built For The Moment™ · Metabolic Rebuild System™ · Justin Holmes</div><script>document.fonts.ready.then(()=>{});<\/script></body></html>`;
   const win = window.open('','_blank');
   if (win) { win.document.write(html); win.document.close(); }
@@ -6204,7 +6274,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=101';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=102';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -6615,7 +6685,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=101',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=102',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -7657,6 +7727,8 @@ const REPORT_V2_CSS = ''
     + '.tlabel{font-family:Barlow Condensed,sans-serif;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#555}'
     + '.tval{font-family:Bebas Neue,sans-serif;font-size:28px;line-height:1;color:#1a1a1a}.tunit{font-family:Barlow,sans-serif;font-size:11px;color:#aaa;margin-left:1px}'
     + '.tfrom{font-size:10px;color:#8a877d;margin-top:2px}'
+    + 'body.u table.mini td{padding:2px 2px}body.u .close{padding:10px 20px}body.u .card{padding-top:8px;padding-bottom:8px}body.u .sec{margin-bottom:5px}'
+    + '.tight .prow{padding:1px 0}.tight .prow > div:nth-child(2){height:27px!important}.tight .prow svg{height:27px}'
     + '.tape{display:flex;border:1px solid #e8e5db;border-radius:10px;background:#fff;margin:-3px 0 10px}'
     + '.tcell{flex:1;padding:6px 11px;border-left:1px solid #f0ede4}.tcell:first-child{border-left:0}'
     + '.tsmall{font-family:Bebas Neue,sans-serif;font-size:19px;line-height:1.1;color:#1a1a1a}.tsmall span:last-child{font-family:Barlow,sans-serif;font-size:10px}'
@@ -7669,7 +7741,7 @@ const REPORT_V2_CSS = ''
     + '.ctext{font-family:Bebas Neue,sans-serif;font-size:19px;letter-spacing:.04em;color:#f2f0e8;line-height:1.15}'
     + '.csign{font-family:Bebas Neue,sans-serif;font-size:15px;letter-spacing:.06em;color:#c9a227;white-space:nowrap}'
     + '.foot{display:flex;justify-content:space-between;font-family:Barlow Condensed,sans-serif;font-size:8px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#bbb;margin-top:8px}'
-    + '.print-btn{position:fixed;top:1rem;right:1rem;padding:.6rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:15px;letter-spacing:.08em;cursor:pointer}'
+    + '.print-btn{position:fixed;bottom:1rem;right:1rem;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:9;padding:.6rem 1.2rem;background:#c9a227;color:#0f0f0c;border:none;border-radius:8px;font-family:Bebas Neue,sans-serif;font-size:15px;letter-spacing:.08em;cursor:pointer}'
     + '@page{size:letter;margin:.35in}'
     + '@media print{.print-btn{display:none}body{padding:0;max-width:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
 
@@ -7917,6 +7989,19 @@ function printCheckpointReport(clientId, cp) {
       + '<div style="flex:1;min-width:0;height:32px;overflow:visible">' + combineBar(f.k, isIntake ? null : iv, cv).replace('height="44"', 'height="32"') + '</div>'
       + '<div class="pst">' + st + (mx && mx.target ? '<div style="font-size:9px;color:#aaa;font-weight:600">target ' + mx.target + ' ' + f.u + '</div>' : '') + '</div></div>';
   }).join('');
+  // ── 3b. UNLOCKED — heavier bell / bench (Dec 15): one line, only when they count
+  let unlockRow = '';
+  const ust = unlockStatus(c, m[cp]);
+  if (ust.ok && cur.unlockna !== 'yes' && (num(cur.kbheavy) || num(cur.bench))) {
+    const bit = (label, key, v, extra) => { const lv = unlockLevel(key, v);
+      return '<span style="white-space:nowrap"><strong>' + label + '</strong> ' + esc(v) + ' reps' + extra + ' · <span style="color:' + (lv ? GOOD : DIM) + ';font-weight:800">' + (lv ? 'Rank ' + lv + ' level' : 'below Rank 1') + '</span></span>'; };
+    const parts = [];
+    if (num(cur.kbheavy)) parts.push(bit('Heavy KB 32 kg', 'kbheavy', cur.kbheavy, ''));
+    if (num(cur.bench)) parts.push(bit('Bench', 'bench', cur.bench, cur.benchlb ? ' at ' + esc(cur.benchlb) + ' lb' : ''));
+    unlockRow = '<div class="unlock" style="display:flex;align-items:center;gap:10px;border:1px solid #e8e5db;border-radius:10px;padding:6px 11px;margin:-4px 0 10px;font-size:11px;color:#444">'
+      + '<span style="font-size:8px;font-weight:800;letter-spacing:.14em;color:' + GOLD + '">UNLOCKED</span>' + parts.join('<span style="color:#ccc">|</span>')
+      + '<span style="margin-left:auto;font-size:9px;color:#aaa">extra tests · rank unchanged</span></div>';
+  }
   // ── 4a. CONSISTENCY — weekly score (/35) for each week in this window
   const t0 = (intake.date || 0) - 7 * 864e5, t1 = (cur.date || Date.now()) + 864e5;
   const wks = (c.weeklyData || []).map(w => ({ t: Date.parse(w.updatedAt || w.uploadedAt) || 0, s: num(w.weekScore != null ? w.weekScore : w.score) }))
@@ -7955,9 +8040,11 @@ function printCheckpointReport(clientId, cp) {
     const rows = PERFK.map(f => { const you = num(cur[f.k]), tg = target[f.k];
         const okk = you !== null && (f.lower ? you <= tg : you >= tg);
         const gap = you === null ? '—' : okk ? '✓' : (f.lower ? '−' + Math.round(you - tg) + ' s' : '+' + Math.round(tg - you) + (f.k === 'plank' ? ' s' : ''));
-        return '<tr><td>' + f.label + '</td><td style="text-align:center">' + (you === null ? '—' : fmtT(f.k, you)) + '</td><td style="text-align:center;font-weight:800">' + fmtT(f.k, tg) + '</td><td style="text-align:right;font-weight:800;color:' + (okk ? GOOD : GOLD) + '">' + gap + '</td></tr>'; }).join('');
+        const passedCell = nxtStd ? '<td style="text-align:center;color:' + GOOD + ';font-weight:700">' + fmtT(f.k, MRS_STANDARDS[c.avatar][c.level][f.k]) + ' ✓</td>' : '';   // Dec 15: show what they passed
+        return '<tr><td>' + f.label + '</td><td style="text-align:center">' + (you === null ? '—' : fmtT(f.k, you)) + '</td>' + passedCell + '<td style="text-align:center;font-weight:800">' + fmtT(f.k, tg) + '</td><td style="text-align:right;font-weight:800;color:' + (okk ? GOOD : GOLD) + '">' + gap + '</td></tr>'; }).join('');
     nextCard = card(eyebrow(allMet ? 'Next rank' : 'Your Rank ' + rungNow + ' standard') + '<div style="font-family:Bebas Neue,sans-serif;font-size:19px;letter-spacing:.03em;color:' + (allMet ? GOOD : INK) + ';line-height:1.1">' + (allMet ? '✓ ' : '') + title + '</div>'
-      + '<table class="mini"><thead><tr><th style="text-align:left">Test</th><th>You</th><th>Target</th><th style="text-align:right">Gap</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      + (nxtStd ? '<div style="font-size:11px;color:#555;margin:3px 0 2px">All 4 Rank ' + rungNow + ' standards met. The Rank ' + nxtStd.rung + ' targets are the next goal.</div>' : '')
+      + '<table class="mini"><thead><tr><th style="text-align:left">Test</th><th>You</th>' + (nxtStd ? '<th>Rank ' + rungNow + '</th><th>Rank ' + nxtStd.rung + ' goal</th><th style="text-align:right">To go</th>' : '<th>Rank ' + rungNow + ' target</th><th style="text-align:right">Gap</th>') + '</tr></thead><tbody>' + rows + '</tbody></table>'
       + '<div class="note">Standard test: 24 kg KB or 50 lb DB · full push-ups</div>', 'flex:1.15');
   }
   const v1note = (!intake.std && cur.std === 'v2' && gender === 'F' && intake.kbdl) ? '<div class="note" style="margin:-4px 0 10px">Intake deadlift was tested under the earlier standard (16 kg); this checkpoint is the new 24 kg baseline.</div>' : '';
@@ -7967,13 +8054,13 @@ function printCheckpointReport(clientId, cp) {
     + '<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">'
     + '<style>'
     + REPORT_V2_CSS
-    + '</style></head><body>'
+    + '</style></head><body' + (unlockRow ? ' class="u"' : '') + '>'
     + '<button class="print-btn" onclick="document.fonts.ready.then(()=>window.print())">PRINT / PDF</button>'
     + '<div class="top"><div><div class="brand">Metabolic Rebuild System<em>™</em></div><div class="bsub">' + (isIntake ? 'Intake assessment · ' + fmtD(intake.date) : CP_LABELS[cp] + ' · ' + fmtD(intake.date) + ' → ' + fmtD(cur.date)) + '</div></div>'
     + '<div><div class="cname">' + esc(c.name) + '</div><div class="cmeta">' + c.avatar + ' · ' + c.level + (rungNow ? ' · Rank ' + rungNow + ' of 12' : '') + ' · ' + (c.freq || '') + '</div></div></div>'
     + '<div class="row">' + (isIntake ? heroHeadI + heroPerfI : heroHead + heroPerf) + heroScore + '</div>'
     + (tileHtml ? '<div class="sec">The body<span>' + (isIntake ? 'BASELINE' : 'INTAKE → ' + cpShort.toUpperCase()) + (mid ? ' · LINE SHOWS WEEK 4' : '') + ' · WHO · ACSM · AHA RANGES</span></div><div class="tiles">' + tileHtml + '</div>' + tapeHtml : '')
-    + (perfRowsV2 ? '<div class="sec">Performance<span>% OF YOUR RANK ' + (rungNow || '') + ' STANDARD' + (isIntake ? ' · ● TODAY' : ' · ○ INTAKE ● ' + cpShort.toUpperCase()) + '</span></div>' + v1note + '<div style="margin-bottom:12px">' + perfRowsV2 + '</div>' : '')
+    + (perfRowsV2 ? '<div class="sec">Performance<span>% OF YOUR RANK ' + (rungNow || '') + ' STANDARD' + (isIntake ? ' · ● TODAY' : ' · ○ INTAKE ● ' + cpShort.toUpperCase()) + '</span></div>' + v1note + '<div style="margin-bottom:' + (unlockRow ? 8 : 12) + 'px"' + (unlockRow ? ' class="tight"' : '') + '>' + perfRowsV2 + '</div>' + unlockRow : '')
     + ((consist || nextCard) ? '<div class="row">' + consist + nextCard + '</div>' : '')
     + '<div class="close"><div class="ctext">' + (taglines[c.avatar] || 'Built For The Moment™.') + '</div><div class="csign">BUILT FOR THE MOMENT™</div></div>'
     + '<div class="foot"><span>Metabolic Rebuild System™ · Justin Holmes</span><span><span style="color:' + GOOD + '">Green</span> = right way for your goal · <span style="color:' + BAD + '">Red</span> = wrong way · Generated ' + fmtD() + '</span></div>'
@@ -8681,7 +8768,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=101';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=102';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
