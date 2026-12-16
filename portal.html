@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- portal cache-buster v=102 -->
+<!-- portal cache-buster v=103 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1487,55 +1487,18 @@ input[type=range]::-moz-range-thumb {
             <span class="check-item-icon">💪</span>
             <div class="check-item-info">
               <div class="check-item-label">Workout</div>
-              <div class="check-item-sub">Complete your scheduled session</div>
+              <div class="check-item-sub">Program, bonus session or any training</div>
             </div>
             <span class="check-item-status" id="cs-workout">⬜</span>
           </div>
           <div class="check-item-actions">
             <div class="yn-row">
               <button class="yn-btn" id="wb-yes"  onclick="setWorkoutType('yes')">✓ Trained</button>
-              <button class="yn-btn" id="wb-no"   onclick="setWorkoutType('no')">✗ Missed</button>
-              <button class="yn-btn" id="wb-rest" onclick="setWorkoutType('rest')">— Rest</button>
+              <button class="yn-btn" id="wb-no"   onclick="setWorkoutType('no')">✗ No</button>
+              <button class="yn-btn" id="wb-rest" onclick="setWorkoutType('rest')">— Rest Day</button>
             </div>
 
-            <!-- Workout expander — shows when Trained is selected -->
-            <div class="workout-expand" id="workoutExpand">
-              <div class="rpe-label" style="margin-bottom:6px">Which session?</div>
-              <div class="wk-row">
-                <select class="wk-select" id="wkWeek">
-                  <option value="">Week...</option>
-                  <option value="1">Week 1</option>
-                  <option value="2">Week 2</option>
-                  <option value="3">Week 3</option>
-                  <option value="4">Week 4</option>
-                  <option value="5">Week 5</option>
-                  <option value="6">Week 6</option>
-                  <option value="7">Week 7</option>
-                  <option value="8">Week 8</option>
-                </select>
-                <select class="wk-select" id="wkSession">
-                  <option value="">Session...</option>
-                  <option value="1">Session 1</option>
-                  <option value="2">Session 2</option>
-                  <option value="3">Session 3</option>
-                  <option value="4">Session 4</option>
-                </select>
-              </div>
-
-              <div class="rpe-label">How did it feel?</div>
-              <div class="rpe-options">
-                <button class="rpe-btn" onclick="setRPE(1)" id="rpe1"><span>1–3</span>Too easy — could have done more</button>
-                <button class="rpe-btn" onclick="setRPE(2)" id="rpe2"><span>4–6</span>Right in the zone — worked hard, recovered well</button>
-                <button class="rpe-btn" onclick="setRPE(3)" id="rpe3"><span>7–8</span>Pushed hard — form held, that was a session</button>
-                <button class="rpe-btn" onclick="setRPE(4)" id="rpe4"><span>9–10</span>Gave everything — need recovery tomorrow</button>
-              </div>
-
-              <div class="rpe-label">Best lift today <span style="color:var(--dim);font-weight:400">(optional)</span></div>
-              <input type="text" class="lift-input" id="liftInput" placeholder="e.g. Trap Bar 185 × 5">
-              <div style="font-size:10px;color:var(--dim);margin-bottom:12px">One number you want to remember or beat next time</div>
-
-              <button class="yn-btn yes" style="width:100%;padding:13px" onclick="saveWorkoutLog()">✓ Save Session</button>
-            </div>
+            <!-- v=103 (Justin, Dec 15): Trained / No / Rest Day, one tap. Session details come from the Program tab. -->
           </div>
         </div>
 
@@ -2070,7 +2033,7 @@ tagScanRequests();
 // phone's sync device id (?mv=p72&md=…), so the Worker's request log shows which
 // phones are on old code and which link each one opens. Read-only: the device id
 // is never created here (the sync code creates it on the first send).
-var MRS_PORTAL_V = 'v=102';
+var MRS_PORTAL_V = 'v=103';
 function meterTagUrl(url) {
   if (typeof url !== 'string' || url.indexOf('mrs-nutrireader-worker.mrs-system.workers.dev/') === -1 || url.indexOf('mv=') !== -1) return url;
   var dev = '';
@@ -2245,7 +2208,8 @@ function renderTodayChecklist(){
   if(sub){
     if(w==='yes'&&ci.workoutWeek)sub.textContent=`Week ${ci.workoutWeek} \u00b7 Session ${ci.workoutSession||'?'}`;
     else if(w==='rest')sub.textContent='Rest day logged';
-    else if(w==='no')sub.textContent='Session missed';
+    else if(w==='yes'||w===true)sub.textContent='Trained';
+    else if(w==='no'||w===false)sub.textContent='No workout';
     else sub.textContent='Tap after your session';
   }
 
@@ -2300,6 +2264,20 @@ function setWorkoutType(type){
   if(expand)expand.className='workout-expand'+(type==='yes'?' show':'');
   if(type==='rest'||type==='no'){
     saveCheckItem('workout',type);
+  } else if(type==='yes'){
+    // v=103: one tap — any training counts (program, bonus or other). Stored as
+    // 'yes' like the old session form, so it still travels as a workout log.
+    const pdb=portalDb(), k=todayKey();
+    if(!pdb.checkins[k])pdb.checkins[k]={};
+    pdb.checkins[k].workout='yes';
+    pdb.checkins[k].ts=Date.now();
+    savePortalDb(pdb);
+    document.getElementById('ci-workout')?.classList.remove('expanded');
+    workoutType=null;
+    renderTodayChecklist();
+    renderDayStrip();
+    renderScore();
+    showToast('Workout \u2713','var(--green)');
   }
 }
 
@@ -2928,8 +2906,8 @@ function openEditForDay(dayKey,dayLabel){
     </div>
     <div style="font-size:12px;color:var(--dim2);font-weight:600;margin-bottom:8px">Workout?</div>
     <div class="yn-row" style="margin-bottom:8px">
-      <button class="yn-btn ${ci.workout==='yes'?'yes':''}" id="eWorkoutYes" onclick="setEditToggle('eWorkout','yes')">\u2713 Trained</button>
-      <button class="yn-btn ${ci.workout==='no'?'no':''}" id="eWorkoutNo" onclick="setEditToggle('eWorkout','no')">\u2717 Missed</button>
+      <button class="yn-btn ${ci.workout==='yes'||ci.workout===true?'yes':''}" id="eWorkoutYes" onclick="setEditToggle('eWorkout','yes')">\u2713 Trained</button>
+      <button class="yn-btn ${ci.workout==='no'||ci.workout===false?'no':''}" id="eWorkoutNo" onclick="setEditToggle('eWorkout','no')">\u2717 No</button>
     </div>
     <div style="margin-bottom:18px">
       <button class="yn-btn ${ci.workout==='rest'?'rest':''}" style="width:100%" id="eWorkoutRest" onclick="setEditToggle('eWorkout','rest')">\u2014 Rest Day</button>
