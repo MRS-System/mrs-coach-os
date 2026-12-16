@@ -285,6 +285,9 @@ input::placeholder,textarea::placeholder{color:var(--dim)}
       <div class="nav-item" onclick="nav('clients')" id="nav-clients">
         <span class="nav-icon">👥</span><span>Clients</span>
       </div>
+      <div class="nav-item" onclick="nav('inperson')" id="nav-inperson">
+        <span class="nav-icon">🏋️</span><span>Coach In Person</span>
+      </div>
       <div class="nav-label" style="margin-top:.5rem">Tools</div>
       <div class="nav-item" onclick="nav('new-client')" id="nav-new-client">
         <span class="nav-icon">➕</span><span>New Client</span>
@@ -359,6 +362,11 @@ input::placeholder,textarea::placeholder{color:var(--dim)}
       <div class="screen" id="screen-profile">
         <button class="back-btn" onclick="nav('clients')">← Back to Clients</button>
         <div id="profileContent"></div>
+      </div>
+
+      <!-- ══ COACH IN PERSON (v=104) ══ -->
+      <div class="screen" id="screen-inperson">
+        <div id="inpersonContent"></div>
       </div>
 
       <!-- ══ ANALYTICS ══ -->
@@ -945,7 +953,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=103';
+var MRS_COACH_V = 'v=104';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -1115,6 +1123,7 @@ const pageTitles = {
   'profile': '<em>Client</em>',
   'new-client': '<em>New Client</em>',
   'weekly-upload': '<em>Client Weeks</em>',
+  'inperson': '<em>Coach In Person</em>',
 };
 
 // ══════════════════════════════════════════════════════════════════
@@ -1729,6 +1738,7 @@ function nav(page, data) {
   if (page === 'clients') renderClientList();
   if (page === 'new-client') resetNewClientForm();
   if (page === 'profile' && data) renderProfile(data);
+  if (page === 'inperson') renderInPerson(data);   // v=104
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -2206,6 +2216,7 @@ function renderProfile(clientId) {
       <div class="btn-row">
         ${startDayButton(c)}
         <button class="btn sm" onclick="editClient('${c.id}')">Edit</button>
+        ${(c.programs||[]).length && !isChallengeClient(c) ? `<button class="btn sm gold" onclick="nav('inperson','${c.id}')">🏋️ Coach In Person</button>` : ''}
         <button class="btn sm" style="background:rgba(201,162,39,.12);color:var(--gold);border-color:rgba(201,162,39,.3)" onclick="printIntakeReport('${c.id}')">🎯 Intake Report</button>
         ${c.measurements?.intake && c.measurements?.week4 ? `<button class="btn sm green" onclick="printCheckpointReport('${c.id}','week4')">📈 Week 4 Report</button>` : ''}
         ${c.measurements?.intake && c.measurements?.week8 ? `<button class="btn sm green" onclick="printCheckpointReport('${c.id}','week8')">🏁 Week 8 Report</button>` : ''}
@@ -6274,7 +6285,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=103';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=104';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -6298,7 +6309,8 @@ function buildPortalProfile(c) {
     activeProgramId: c.activeProgramId||null,
     // v=64: nrKey is no longer sent. The portal never used it (the Worker scans
     // meals with its own secret), so it only leaked the coach's API key.
-    sessionNotes:[], weeklyData:[], status:"active"
+    sessionNotes:[], weeklyData:[], status:"active",
+    coachSessions: inPersonForProfile(c)   // v=104: sessions coached in person (active program, last 10 weeks)
   };
 }
 
@@ -6685,7 +6697,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=103',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=104',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -8768,7 +8780,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=103';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=104';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
@@ -9448,6 +9460,299 @@ function renderChallengeProfileCard(c) {
 }
 
 window.addEventListener('load', init);
+
+// ══════════════════════════════════════════════════════════════════
+// v=104 — COACH IN PERSON (Justin approved Dec 16)
+// Coach a client's session from this phone: who's in today → next session with
+// last time's numbers → log every set (weight × reps), RPE per exercise and for
+// the session, an optional private note → Finish & Save.
+// Where a finished session goes:
+//  1. c.inPerson.sessions (full set-by-set record; part of this phone's data and
+//     the cloud backup).
+//  2. The client's week, through mergeClientWeek — the SAME merge the inbox uses —
+//     as one more device's copy ("coach-in-person"). It counts in the score now,
+//     and the client's own copy of it later merges onto it (same fields, same ts),
+//     so it is never counted twice.
+//  3. The client's link (buildPortalProfile → coachSessions), so their Program tab
+//     shows it "Coached in person" and their Daily 5 gets Trained if the day is empty.
+// Session ids come from ipParseSlots, a byte-for-byte copy of the client app's
+// protected parseSlots (test: e2e-inperson), so W3·S2·exercise C is the same slot
+// on both phones. Protected functions are untouched.
+// ══════════════════════════════════════════════════════════════════
+const ipStripMd=s=>(s||'').replace(/^#{1,6}\s*/gm,'').replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'$1').trim();
+// ↓ copy of portal parseSlots (stripMd → ipStripMd). Keep identical.
+function ipParseSlots(text){
+  const slots=[];
+  const lines=text.split('\n');
+  // Tolerant of generator drift between weeks: whole-line **bold** wrap,
+  // superset numbering (B1/B2), an optional "\u2014 LABEL" suffix (e.g. "F \u2014 FINISHER"),
+  // and any spacing around the pipe.
+  const slotRe=/^([A-F])\d*\b(?:\s*[\u2014\u2013-]\s*[A-Za-z ]+)?\s*\|\s*(.+)$/i;
+  const cueRe=/^\*{1,2}([^*]+)\*{1,2}\s*$/;
+  const trackRe=/^\*{0,2}Track:\s*(.+?)\*{0,2}\s*$/i;
+  const deBold=s=>s.replace(/^\*+\s*/,'').replace(/\s*\*+$/,'').trim();
+  for(let i=0;i<lines.length;i++){
+    const line=deBold(lines[i].trim());
+    const m=line.match(slotRe);
+    if(!m)continue;
+    const letter=m[1].toUpperCase();
+    const parts=m[2].split('|').map(p=>p.trim()).filter(Boolean);
+    const exercise=ipStripMd(parts.shift()||'');
+    const spec=ipStripMd(parts.join(' \u00b7 '));
+    let cue='',track='';
+    for(let j=i+1;j<lines.length;j++){
+      const next=lines[j].trim();
+      if(!next)continue;
+      // Reached the next slot line \u2014 stop scanning this slot's cue/track.
+      if(deBold(next).match(slotRe))break;
+      const cm=next.match(cueRe);
+      const tm=next.match(trackRe);
+      if(cm&&!cue)cue=ipStripMd(cm[1].trim());
+      else if(tm&&!track)track='Track: '+ipStripMd(tm[1].trim());
+      else break;
+    }
+    slots.push({letter,exercise,spec,cue,track});
+  }
+  return slots;
+}
+const IP_DEVICE = 'coach-in-person';
+let IP = { clientId: null, q: '' };
+function ipYmd(ms) { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function ipWeekKey(ms) { const d = new Date(ms); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return 'week-' + ipYmd(d.getTime()); }
+function ipClient(id) { return (db().clients || []).find(c => c.id === id) || null; }
+function ipUpdate(id, fn) { const d = db(), c = (d.clients || []).find(x => x.id === id); if (!c) return null; c.inPerson = c.inPerson || { sessions: {} }; c.inPerson.sessions = c.inPerson.sessions || {}; fn(c); saveDb(d); return c; }
+function ipActiveProgram(c) { const ps = c.programs || []; return ps.find(p => p.id === c.activeProgramId) || ps[ps.length - 1] || null; }
+// Same date the client's app counts weeks from (buildPortalProfile).
+function ipProgramStart(c, p) { const day1 = ymdToMs(activeStartDay(c)) ? clientWeek1SundayMs(c) : null; return new Date((p.id === c.activeProgramId && day1) || p.date || c.createdAt).getTime(); }
+function ipCurrentWeek(c, p) { return Math.max(1, Math.min(8, Math.floor((Date.now() - ipProgramStart(c, p)) / (7 * 864e5)) + 1)); }
+// The sessions exactly as the client's Program tab numbers them (renderProgram's splits).
+function ipSessions(p) {
+  const text = (p.block1 || '') + '\n\n' + (p.block2 || '');
+  const weeks = text.split(/(?=^#{1,2}\s*WEEK\s*\d)/im).filter(s => s.trim());
+  const out = [];
+  weeks.forEach((wk, i) => {
+    const wkMatch = wk.match(/^#{1,2}\s*WEEK\s*(\d+)/im);
+    if (!wkMatch && weeks.length > 1) return;
+    const wkNum = wkMatch ? +wkMatch[1] : i + 1;
+    const sessions = wk.split(/(?=^#{0,3}\s*\*{0,2}(?:SESSION|DAY|WORKOUT)\s*\d)/im).filter(s => s.trim() && !/^##?\s*WEEK/i.test(s.trim()));
+    sessions.forEach((sess, si) => {
+      const slots = ipParseSlots(sess).map((s, k) => ({ key: String.fromCharCode(65 + k) + k, letter: s.letter, exercise: s.exercise, spec: s.spec }));
+      if (!slots.length) return;
+      out.push({ sid: 'prog-w' + wkNum + '-s' + (si + 1), wk: wkNum, n: si + 1, title: ipStripMd(sess.split('\n')[0]).replace(/^\s*(SESSION|DAY|WORKOUT)\s*\d+\s*[—–:-]*\s*/i, ''), slots });
+    });
+  });
+  return out;
+}
+function ipRecKey(p, sid) { return p.id + '|' + sid; }
+// Sessions already done for this program: client logs (their weeks since the program began) + in person.
+function ipDoneSet(c, p) {
+  const done = new Set(), from = ipProgramStart(c, p) - 7 * 864e5;
+  (c.weeklyData || []).forEach(w => {
+    const wms = Date.parse(String(w.weekKey || '').slice(5) + 'T12:00:00'); if (!(wms >= from)) return;
+    Object.entries(w.slotLogs || {}).forEach(([sid, logs]) => { if (logs && (logs._sessionDone || Object.keys(logs).some(k => !k.startsWith('_') && logs[k] && (logs[k].weight || logs[k].reps)))) done.add(sid); });
+  });
+  Object.values((c.inPerson || {}).sessions || {}).forEach(r => { if (r.programId === p.id && r.doneAt) done.add(r.sid); });
+  return done;
+}
+function ipNext(c, p, list, done) {
+  const cw = ipCurrentWeek(c, p);
+  return list.find(s => s.wk === cw && !done.has(s.sid)) || list.find(s => s.wk > cw && !done.has(s.sid)) || list.find(s => !done.has(s.sid)) || null;
+}
+const ipNum = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^\d.]/g, '')); return isNaN(n) ? null : n; };
+// Last time this exercise was done (client log or in person), newest first.
+function ipLast(c, name) {
+  const nm = String(name || '').toLowerCase(); let best = null;
+  Object.values((c.inPerson || {}).sessions || {}).forEach(r => { if (!r.doneAt) return; Object.values(r.slots || {}).forEach(s => {
+    if (String(s.exercise || '').toLowerCase() !== nm) return; const ds = (s.sets || []).filter(x => x.done);
+    if (ds.length && (!best || r.doneAt > best.ts)) best = { ts: r.doneAt, unit: r.unit || 'lbs', sets: ds, rpe: s.rpe, perSide: s.perSide }; }); });
+  const p = ipActiveProgram(c), names = {}; if (p) ipSessions(p).forEach(s => s.slots.forEach(sl => names[s.sid + '|' + sl.key] = sl.exercise));
+  (c.weeklyData || []).forEach(w => Object.entries(w.slotLogs || {}).forEach(([sid, logs]) => Object.entries(logs || {}).forEach(([k, v]) => {
+    if (k.startsWith('_') || !v || !(v.weight || v.reps)) return;
+    if (String(v.exercise || names[sid + '|' + k] || '').toLowerCase() !== nm) return;
+    if (!best || (v.ts || 0) > best.ts) best = { ts: v.ts || 0, unit: v.unit || 'lbs', sets: [{ w: v.weight, r: v.reps }], n: +v.sets || null, rpe: v.rpe };
+  })));
+  return best;
+}
+function ipLastText(l) {
+  if (!l) return '';
+  const w = l.sets.map(s => s.w).filter(x => x !== '' && x != null), r = l.sets.map(s => s.r).filter(Boolean);
+  let t = 'Last: ' + (w.length ? (l.perSide ? '2 × ' : '') + Math.max(...w.map(x => ipNum(x) || 0)) + ' ' + l.unit + ' × ' : '') + (r.length ? r.join(', ') : '');
+  if (l.n && l.sets.length === 1) t += ' · ' + l.n + ' sets';
+  if (l.rpe) t += ' · RPE ' + l.rpe;
+  return t;
+}
+function ipSpec(spec) { const m = String(spec || '').match(/(\d+)\s*[x×]\s*(\d+)/i); return { sets: m ? Math.min(10, +m[1]) : 3, reps: m ? m[2] : '' }; }
+function ipInjuryLine(c) { const f = clientFlags(c); return f.length ? '<div style="font-size:12px;color:var(--gold);margin:.25rem 0 .75rem">⚠ Injury on file: ' + esc(f.join(', ')) + '</div>' : ''; }
+function ipTodayLabel(c) {
+  const p = ipActiveProgram(c); if (!p) return { t: 'NO PROGRAM', ok: false };
+  const today = ipYmd(Date.now());
+  if (Object.values((c.inPerson || {}).sessions || {}).some(r => r.doneAt && ipYmd(r.doneAt) === today)) return { t: 'DONE TODAY ✓', ok: true };
+  if (c.inPerson && c.inPerson.draft) return { t: 'IN PROGRESS', ok: false };
+  const list = ipSessions(p), nx = ipNext(c, p, list, ipDoneSet(c, p));
+  return { t: nx ? 'NEXT W' + nx.wk + ' · S' + nx.n : 'ALL DONE', ok: false };
+}
+function ipEligible(c) { return c.status !== 'inactive' && !isChallengeClient(c) && (c.programs || []).length; }
+
+function renderInPerson(clientId) {
+  if (typeof clientId === 'string') IP.clientId = clientId;
+  const el = document.getElementById('inpersonContent'); if (!el) return;
+  if (!IP.clientId) return ipRenderList(el);
+  const c = ipClient(IP.clientId); if (!c) { IP.clientId = null; return ipRenderList(el); }
+  if (c.inPerson && c.inPerson.draft) return ipRenderLog(el, c);
+  return ipRenderPreview(el, c);
+}
+function ipRow(c) {
+  const lb = ipTodayLabel(c), pinned = !!(c.inPerson && c.inPerson.pinned);
+  return '<div class="card" style="padding:.8rem 1rem;margin-bottom:.6rem;display:flex;align-items:center;gap:.75rem;cursor:pointer" onclick="renderInPerson(\'' + c.id + '\')">'
+    + '<div style="flex:1;min-width:0"><div style="font-weight:700">' + esc(c.name) + '</div><div style="font-size:12px;color:var(--dim-2)">' + esc([c.avatar, c.level, c.freq].filter(Boolean).join(' · ')) + '</div></div>'
+    + '<span style="font-size:10px;font-weight:800;letter-spacing:.08em;border-radius:20px;padding:3px 9px;white-space:nowrap;border:1px solid ' + (lb.ok ? 'var(--green-br);color:var(--green-br)' : 'rgba(201,162,39,.4);color:var(--gold)') + '">' + lb.t + '</span>'
+    + '<button class="btn sm" title="' + (pinned ? 'Unpin' : 'Pin to the top') + '" onclick="event.stopPropagation();ipPin(\'' + c.id + '\')" style="padding:4px 9px;color:' + (pinned ? 'var(--gold)' : 'var(--dim-2)') + '">' + (pinned ? '★' : '☆') + '</button></div>';
+}
+function ipRenderList(el) {
+  const all = (db().clients || []).filter(ipEligible).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const pinned = all.filter(c => c.inPerson && c.inPerson.pinned), q = IP.q.trim().toLowerCase();
+  const rest = q ? all.filter(c => String(c.name).toLowerCase().includes(q)) : all.filter(c => !(c.inPerson && c.inPerson.pinned));
+  el.innerHTML = '<div style="font-size:13px;color:var(--dim-2);margin-bottom:1rem">Tap a client to see their next session and log it as you coach. ☆ pins a client to the top.</div>'
+    + (pinned.length ? '<div class="card-title" style="margin-bottom:.5rem">📌 Pinned</div>' + pinned.map(ipRow).join('') : '')
+    + '<div class="card-title" style="margin:1rem 0 .5rem">All clients</div>'
+    + '<input class="form-input" id="ipSearch" placeholder="Search clients…" value="' + esc(IP.q) + '" oninput="IP.q=this.value;ipRenderListRows()" style="margin-bottom:.6rem">'
+    + '<div id="ipRows">' + (rest.length ? rest.map(ipRow).join('') : '<div style="font-size:12px;color:var(--dim)">No clients with a program' + (q ? ' match' : '') + '.</div>') + '</div>';
+}
+function ipRenderListRows() {
+  const all = (db().clients || []).filter(ipEligible).sort((a, b) => String(a.name).localeCompare(String(b.name))), q = IP.q.trim().toLowerCase();
+  const rest = q ? all.filter(c => String(c.name).toLowerCase().includes(q)) : all.filter(c => !(c.inPerson && c.inPerson.pinned));
+  const box = document.getElementById('ipRows'); if (box) box.innerHTML = rest.length ? rest.map(ipRow).join('') : '<div style="font-size:12px;color:var(--dim)">No match.</div>';
+}
+function ipPin(id) { ipUpdate(id, c => { c.inPerson.pinned = !c.inPerson.pinned; }); renderInPerson(); }
+function ipBack() { IP.clientId = null; renderInPerson(); }
+function ipRenderPreview(el, c, pickSid) {
+  const p = ipActiveProgram(c);
+  const head = '<div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.75rem"><button class="btn sm" onclick="ipBack()">‹ Clients</button><div style="font-weight:700">' + esc(c.name) + '</div></div>';
+  if (!p) { el.innerHTML = head + '<div class="card">No program yet. Build one from the client page first.</div>'; return; }
+  const list = ipSessions(p), done = ipDoneSet(c, p);
+  if (!list.length) { el.innerHTML = head + '<div class="card">This program has no sessions in the A–F format the tracker can read.</div>'; return; }
+  const s = list.find(x => x.sid === (pickSid || IP.pick)) || ipNext(c, p, list, done) || list[0];
+  IP.pick = s.sid;
+  const prev = (c.inPerson.sessions || {})[ipRecKey(p, s.sid)];
+  const rows = s.slots.map(sl => { const l = ipLastText(ipLast(c, sl.exercise));
+    return '<div style="display:flex;gap:.7rem;padding:.55rem 0;border-bottom:1px solid var(--border)"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold);width:16px">' + esc(sl.letter) + '</div><div><div style="font-weight:700;font-size:13px">' + esc(sl.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + esc(sl.spec) + '</div>' + (l ? '<div style="font-size:11px;color:var(--green-br)">' + esc(l) + '</div>' : '') + '</div></div>'; }).join('');
+  el.innerHTML = head
+    + '<div style="font-size:11px;letter-spacing:.08em;color:var(--dim-2);font-weight:700;text-transform:uppercase">' + esc(p.title || 'Program') + ' · Week ' + s.wk + ' · Currently week ' + ipCurrentWeek(c, p) + '</div>'
+    + '<div style="font-family:Bebas Neue,sans-serif;font-size:28px;letter-spacing:.03em;margin:.1rem 0 .5rem">Session <span style="color:var(--gold)">' + s.n + '</span>' + (s.title ? ' <span style="font-size:16px;color:var(--dim-2)">' + esc(s.title) + '</span>' : '') + (done.has(s.sid) ? ' <span style="font-size:13px;color:var(--green-br)">✓ done</span>' : '') + '</div>'
+    + '<div class="card" style="padding:.3rem 1rem">' + rows + '</div>' + ipInjuryLine(c)
+    + '<button class="btn gold" style="width:100%;padding:13px;font-size:13px" onclick="ipStart(\'' + c.id + '\',\'' + s.sid + '\')">' + (prev && prev.doneAt ? 'LOG THIS SESSION AGAIN' : 'START SESSION') + '</button>'
+    + '<div style="margin-top:.6rem"><select class="form-input" onchange="IP.pick=this.value;renderInPerson()">' + list.map(x => '<option value="' + x.sid + '"' + (x.sid === s.sid ? ' selected' : '') + '>Week ' + x.wk + ' · Session ' + x.n + (done.has(x.sid) ? ' ✓' : '') + '</option>').join('') + '</select><div style="font-size:11px;color:var(--dim);margin-top:.3rem">Pick another session</div></div>';
+}
+function ipStart(id, sid) {
+  const c0 = ipClient(id), p = ipActiveProgram(c0), s = ipSessions(p).find(x => x.sid === sid); if (!s) return;
+  const prev = ((c0.inPerson || {}).sessions || {})[ipRecKey(p, sid)];
+  ipUpdate(id, c => {
+    const slots = {};
+    s.slots.forEach(sl => {
+      const l = ipLast(c, sl.exercise), sp = ipSpec(sl.spec), was = prev && prev.slots && prev.slots[sl.key];
+      const lw = l && l.sets.length ? (l.sets.map(x => ipNum(x.w)).filter(x => x != null).sort((a, b) => b - a)[0]) : null;
+      slots[sl.key] = was ? JSON.parse(JSON.stringify(was)) : { exercise: sl.exercise, prescribed: sl.exercise, spec: sl.spec, rpe: '', perSide: !!(l && l.perSide),
+        sets: Array.from({ length: sp.sets }, () => ({ w: '', r: '', done: false, pw: lw != null ? String(lw) : '', pr: sp.reps || (l && l.sets[0] && l.sets[0].r) || '' })) };
+    });
+    c.inPerson.draft = { programId: p.id, sid: s.sid, wk: s.wk, n: s.n, title: s.title, startedAt: Date.now(), unit: (prev && prev.unit) || 'lbs', rpe: '', note: '', order: s.slots.map(x => x.key), letters: s.slots.reduce((o, x) => (o[x.key] = x.letter, o), {}), slots };
+  });
+  renderInPerson();
+}
+function ipDraftSet(fn) { if (!IP.clientId) return; ipUpdate(IP.clientId, c => { if (c.inPerson.draft) fn(c.inPerson.draft, c); }); }
+function ipVal(key, i, f, v) { ipDraftSet(d => { const s = d.slots[key].sets[i]; s[f] = String(v).trim(); }); }
+function ipTick(key, i) {
+  ipDraftSet(d => { const sets = d.slots[key].sets, s = sets[i];
+    if (!s.done) { if (s.w === '') s.w = s.pw || ''; if (s.r === '') s.r = s.pr || ''; s.done = true;
+      for (let j = i + 1; j < sets.length; j++) { if (!sets[j].done) { sets[j].pw = s.w; sets[j].pr = s.r; } } }
+    else s.done = false; });
+  renderInPerson();
+}
+function ipAddSet(key) { ipDraftSet(d => { const sets = d.slots[key].sets, l = sets[sets.length - 1] || {}; sets.push({ w: '', r: '', done: false, pw: l.w || l.pw || '', pr: l.r || l.pr || '' }); }); renderInPerson(); }
+function ipRpe(key, v) { ipDraftSet(d => { if (key) d.slots[key].rpe = d.slots[key].rpe === String(v) ? '' : String(v); else d.rpe = d.rpe === String(v) ? '' : String(v); }); renderInPerson(); }
+function ipPerSide(key) { ipDraftSet(d => { d.slots[key].perSide = !d.slots[key].perSide; }); renderInPerson(); }
+function ipUnit() { ipDraftSet(d => { d.unit = d.unit === 'kg' ? 'lbs' : 'kg'; }); renderInPerson(); }
+function ipNote(v) { ipDraftSet(d => { d.note = String(v).slice(0, 500); }); }
+// Swap for this session only: same library slot, safe for the client's injuries and avatar.
+function ipSwapOptions(c, name) {
+  const lib = (typeof MRS_EXERCISE_LIB !== 'undefined' && MRS_EXERCISE_LIB.exercises) || [], cur = lib.find(e => e.name.toLowerCase() === String(name).toLowerCase());
+  const flags = clientFlags(c);
+  return lib.filter(e => e.name !== name && e.slot !== 'Bonus' && (!cur || e.slot === cur.slot)
+    && !flags.some(f => (e.injuries || {})[f] === 'avoid') && (!c.avatar || (e.avatars || {})[c.avatar] !== 'avoid')).map(e => e.name);
+}
+function ipSwap(key, v) { if (!v) return; ipDraftSet(d => { d.slots[key].exercise = v; }); renderInPerson(); }
+function ipRenderLog(el, c) {
+  const d = c.inPerson.draft, keys = d.order || Object.keys(d.slots);
+  const doneEx = keys.filter(k => d.slots[k].sets.some(s => s.done)).length;
+  const chips = (cur, key) => '<div style="display:flex;gap:4px;margin-top:.35rem">' + [5, 6, 7, 8, 9, 10].map(n => '<button class="btn sm" style="flex:1;padding:6px 0;font-size:12px;' + (String(cur) === String(n) ? 'background:var(--gold);color:var(--black);border-color:var(--gold)' : '') + '" onclick="ipRpe(' + (key ? '\'' + key + '\'' : 'null') + ',' + n + ')">' + n + '</button>').join('') + '</div>';
+  const inp = 'background:var(--black);border:1px solid var(--border-2);border-radius:8px;padding:7px 8px;font-weight:700;font-size:15px;width:100%;color:var(--white)';
+  const cards = keys.map(k => { const s = d.slots[k], swapped = s.exercise !== s.prescribed, opts = ipSwapOptions(c, s.prescribed);
+    const rows = s.sets.map((st, i) => '<tr><td style="color:var(--dim-2);font-weight:700;width:22px">' + (i + 1) + '</td>'
+      + '<td><input inputmode="decimal" style="' + inp + '" placeholder="' + esc(st.pw) + '" value="' + esc(st.w) + '" onchange="ipVal(\'' + k + '\',' + i + ',\'w\',this.value)"></td>'
+      + '<td><input inputmode="numeric" style="' + inp + '" placeholder="' + esc(st.pr) + '" value="' + esc(st.r) + '" onchange="ipVal(\'' + k + '\',' + i + ',\'r\',this.value)"></td>'
+      + '<td style="width:40px"><button onclick="ipTick(\'' + k + '\',' + i + ')" style="width:32px;height:32px;border-radius:50%;border:1.5px solid ' + (st.done ? 'var(--green-br);background:var(--green-br);color:var(--black)' : 'var(--border-2);background:none;color:transparent') + ';font-weight:800">✓</button></td></tr>').join('');
+    return '<div class="card" style="padding:.8rem 1rem;margin-bottom:.6rem" id="ip-' + k + '"><div style="display:flex;gap:.6rem;align-items:baseline"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold)">' + esc((d.letters || {})[k] || k[0]) + '</div><div style="flex:1"><div style="font-weight:700;font-size:14px">' + esc(s.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + esc(s.spec || '') + (swapped ? ' · swapped from ' + esc(s.prescribed) : '') + '</div></div></div>'
+      + '<table style="width:100%;border-collapse:collapse;margin-top:.4rem"><tr style="font-size:9px;letter-spacing:.12em;color:var(--dim)"><td>SET</td><td>' + d.unit.toUpperCase() + '</td><td>REPS</td><td></td></tr>' + rows + '</table>'
+      + '<div style="display:flex;gap:.4rem;margin-top:.4rem;flex-wrap:wrap"><button class="btn sm" onclick="ipAddSet(\'' + k + '\')">+ Set</button><button class="btn sm" onclick="ipPerSide(\'' + k + '\')" style="' + (s.perSide ? 'color:var(--gold);border-color:var(--gold)' : '') + '">' + (s.perSide ? '✓ ' : '') + 'Per hand (2 DBs/KBs)</button>'
+      + (opts.length ? '<select class="btn sm" style="max-width:150px" onchange="ipSwap(\'' + k + '\',this.value)"><option value="">Swap…</option>' + (swapped ? '<option value="' + esc(s.prescribed) + '">↩ ' + esc(s.prescribed) + '</option>' : '') + opts.map(o => '<option>' + esc(o) + '</option>').join('') + '</select>' : '') + '</div>'
+      + '<div style="font-size:10px;letter-spacing:.12em;color:var(--dim-2);font-weight:800;margin-top:.6rem">RPE · HOW HARD WAS IT?</div>' + chips(s.rpe, k)
+      + '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--dim)"><span>easy</span><span>2 left in the tank</span><span>max</span></div></div>'; }).join('');
+  el.innerHTML = '<div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.5rem"><button class="btn sm" onclick="ipBack()">‹ Clients</button><div style="flex:1"><div style="font-weight:700">' + esc(c.name) + '</div><div style="font-size:11px;color:var(--dim-2)">Week ' + d.wk + ' · Session ' + d.n + ' · ' + doneEx + ' of ' + keys.length + ' exercises</div></div><button class="btn sm" onclick="ipUnit()">' + d.unit + ' ⇄</button></div>'
+    + '<div style="height:6px;background:var(--border);border-radius:3px;margin-bottom:.8rem"><div style="height:6px;border-radius:3px;background:var(--gold);width:' + Math.round(doneEx / Math.max(1, keys.length) * 100) + '%"></div></div>'
+    + ipInjuryLine(c) + cards
+    + '<div class="card" style="padding:.8rem 1rem"><div style="font-size:10px;letter-spacing:.12em;color:var(--dim-2);font-weight:800">SESSION RPE</div>' + chips(d.rpe, null)
+    + '<textarea class="form-input" style="margin-top:.6rem;min-height:56px" placeholder="Coach note (private, optional): e.g. hips rising early on the RDL" onchange="ipNote(this.value)">' + esc(d.note || '') + '</textarea>'
+    + '<button class="btn gold" style="width:100%;padding:13px;font-size:13px;margin-top:.6rem" onclick="ipFinish()">FINISH &amp; SAVE SESSION</button>'
+    + '<button class="btn sm" style="width:100%;margin-top:.5rem;color:var(--dim-2)" onclick="ipDiscard()">Discard this session</button></div>'
+    + '<div style="font-size:11px;color:var(--dim);margin:.4rem 0 2rem">Saved on this phone as you go: closing the app keeps your place.</div>';
+}
+function ipDiscard() { if (!confirm('Discard this session? Nothing has been sent to the client.')) return; ipDraftSet((d, c) => { c.inPerson.draft = null; }); renderInPerson(); }
+// One exercise → the client app's slot-log shape (exactly the fields its weekly send carries).
+function ipSlotLog(rec, s) {
+  const ds = (s.sets || []).filter(x => x.done && (x.w !== '' || x.r !== ''));
+  if (!ds.length && !s.rpe) return null;
+  const top = ds.slice().sort((a, b) => (ipNum(b.w) || 0) - (ipNum(a.w) || 0))[0] || {};
+  const w = ipNum(top.w);
+  const detail = ds.map(x => (x.w !== '' ? (s.perSide ? '2×' : '') + x.w + '×' : '') + x.r).join(', ');
+  return { weight: top.w || '', reps: top.r || '', unit: rec.unit || 'lbs', rpe: s.rpe || '', sets: ds.length ? String(ds.length) : '', ts: rec.doneAt,
+    note: ds.length ? 'Coached in person: ' + detail : 'Coached in person', mode: '', perSide: !!s.perSide, totalLoad: w != null && w > 0 ? (s.perSide ? w * 2 : w) : null,
+    exercise: s.exercise || '', prescribed: s.prescribed || '', modified: false, pain: false };
+}
+function ipWeekLogs(rec) {
+  const logs = { _sessionDone: true, _doneAt: rec.doneAt };
+  Object.keys(rec.slots).forEach(k => { const l = ipSlotLog(rec, rec.slots[k]); if (l) logs[k] = l; });
+  return logs;
+}
+function ipFinish() {
+  const c0 = ipClient(IP.clientId); if (!c0 || !c0.inPerson || !c0.inPerson.draft) return;
+  const any = Object.values(c0.inPerson.draft.slots).some(s => s.sets.some(x => x.done));
+  if (!any && !confirm('No sets ticked yet. Save the session as done anyway?')) return;
+  let rec;
+  ipUpdate(IP.clientId, c => { rec = Object.assign({}, c.inPerson.draft, { doneAt: Date.now() }); c.inPerson.sessions[rec.programId + '|' + rec.sid] = rec; c.inPerson.draft = null; c.inPerson.lastDoneAt = rec.doneAt; });
+  // Into the client's week — the inbox's own merge, as one more device's copy.
+  const prevWeek = (ipClient(IP.clientId).weeklyData || []).find(w => w.weekKey === ipWeekKey(rec.doneAt));
+  mergeClientWeek({ clientId: IP.clientId, weekKey: ipWeekKey(rec.doneAt), checkins: {}, slotLogs: { [rec.sid]: ipWeekLogs(rec) }, deviceId: IP_DEVICE, generatedAt: null });
+  const d = db(), c = d.clients.find(x => x.id === IP.clientId), w = (c.weeklyData || []).find(x => x.weekKey === ipWeekKey(rec.doneAt));
+  if (w) { w.seen = prevWeek ? prevWeek.seen !== false : true; if (prevWeek) w.streak = prevWeek.streak || 0; saveDb(d); }   // your own entry doesn't mark the week unread
+  schedulePortalPush(IP.clientId);
+  toast('Session saved for ' + (c.name || 'client') + ' ✓');
+  IP.pick = null; renderInPerson();
+}
+// What the client's link carries: finished sessions of the ACTIVE program, last 10 weeks.
+function inPersonForProfile(c) {
+  const out = {}, cut = Date.now() - 70 * 864e5;
+  Object.values((c.inPerson || {}).sessions || {}).forEach(r => {
+    if (!r.doneAt || r.doneAt < cut || r.programId !== c.activeProgramId) return;
+    const logs = ipWeekLogs(r), l = {}; Object.keys(logs).forEach(k => { if (!k.startsWith('_')) l[k] = logs[k]; });
+    out[r.sid] = { programId: r.programId, doneAt: r.doneAt, logs: l };
+  });
+  return out;
+}
+// A session saved while the link couldn't be updated (no signal) goes out on the next open.
+async function ipCatchUpPushes() {
+  if (navigator.onLine === false) return;
+  for (const c of (db().clients || [])) if (c.portalBlobId && c.inPerson && (c.inPerson.lastDoneAt || 0) > (c.portalPushedAt || 0)) await pushPortalProfile(c.id);
+}
+window.addEventListener('load', () => setTimeout(() => { ipCatchUpPushes().catch(() => {}); }, 9000));
 </script>
 </body>
 </html>
