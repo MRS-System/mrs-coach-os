@@ -953,7 +953,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=105';
+var MRS_COACH_V = 'v=106';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -6285,7 +6285,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=105';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=106';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -6697,7 +6697,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=105',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=106',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -8780,7 +8780,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=105';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=106';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
@@ -9516,6 +9516,13 @@ function ipParseSlots(text){
   return slots;
 }
 const IP_DEVICE = 'coach-in-person';
+// v=106: the Dynamic Warm-Up checklist — same drills as the client app's DYNAMIC_WARMUP (test e2e-warmup).
+const IP_WARMUP = { note: '10–15 yd each · a few steps between reps',
+  drills: ['Knee Pull', 'Ankle Pull', 'Heel Scoop', 'Lateral Lunge (side to side)', 'World\u2019s Greatest Stretch',
+    'Lateral Shuffle + Overhead Raise (down and back)', 'Lateral Shuffle (down and back)', 'Carioca (down and back)',
+    'A-Skip', 'High Knees', 'Falling Start \u00d7 2'] };
+const ipIsWarmup = n => /^dynamic warm[\s-]?up$/i.test(String(n || '').trim());
+const ipDidSomething = s => (s.sets || []).some(x => x.done) || (s.drills || []).some(Boolean);
 let IP = { clientId: null, q: '' };
 function ipYmd(ms) { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function ipWeekKey(ms) { const d = new Date(ms); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return 'week-' + ipYmd(d.getTime()); }
@@ -9642,7 +9649,7 @@ function ipRenderPreview(el, c, pickSid) {
   const s = list.find(x => x.sid === (pickSid || IP.pick)) || ipNext(c, p, list, done) || list[0];
   IP.pick = s.sid;
   const prev = ((c.inPerson || {}).sessions || {})[ipRecKey(p, s.sid)];   // a client never coached in person has no record yet
-  const rows = s.slots.map(sl => { const l = ipLastText(ipLast(c, sl.exercise));
+  const rows = s.slots.map(sl => { const l = ipIsWarmup(sl.exercise) ? IP_WARMUP.drills.length + ' drills · ' + IP_WARMUP.note : ipLastText(ipLast(c, sl.exercise));
     return '<div style="display:flex;gap:.7rem;padding:.55rem 0;border-bottom:1px solid var(--border)"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold);width:16px">' + esc(sl.letter) + '</div><div><div style="font-weight:700;font-size:13px">' + esc(sl.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + esc(sl.spec) + '</div>' + (l ? '<div style="font-size:11px;color:var(--green-br)">' + esc(l) + '</div>' : '') + '</div></div>'; }).join('');
   el.innerHTML = head
     + '<div style="font-size:11px;letter-spacing:.08em;color:var(--dim-2);font-weight:700;text-transform:uppercase">' + esc(p.title || 'Program') + ' · Week ' + s.wk + ' · Currently week ' + ipCurrentWeek(c, p) + '</div>'
@@ -9659,6 +9666,7 @@ function ipStart(id, sid) {
     s.slots.forEach(sl => {
       const l = ipLast(c, sl.exercise), sp = ipSpec(sl.spec), was = prev && prev.slots && prev.slots[sl.key];
       const lw = l && l.sets.length ? (l.sets.map(x => ipNum(x.w)).filter(x => x != null).sort((a, b) => b - a)[0]) : null;
+      if (!was && ipIsWarmup(sl.exercise)) { slots[sl.key] = { exercise: sl.exercise, prescribed: sl.exercise, spec: sl.spec, rpe: '', perSide: false, warmup: true, drills: IP_WARMUP.drills.map(() => false), sets: [] }; return; }
       slots[sl.key] = was ? JSON.parse(JSON.stringify(was)) : { exercise: sl.exercise, prescribed: sl.exercise, spec: sl.spec, rpe: '', perSide: !!(l && l.perSide),
         sets: Array.from({ length: sp.sets }, () => ({ w: '', r: '', done: false, pw: lw != null ? String(lw) : '', pr: sp.reps || (l && l.sets[0] && l.sets[0].r) || '' })) };
     });
@@ -9675,6 +9683,7 @@ function ipTick(key, i) {
     else s.done = false; });
   renderInPerson();
 }
+function ipDrill(key, i) { ipDraftSet(d => { const s = d.slots[key]; if (i === 'all') { const all = s.drills.every(Boolean); s.drills = s.drills.map(() => !all); } else s.drills[i] = !s.drills[i]; }); renderInPerson(); }
 function ipAddSet(key) { ipDraftSet(d => { const sets = d.slots[key].sets, l = sets[sets.length - 1] || {}; sets.push({ w: '', r: '', done: false, pw: l.w || l.pw || '', pr: l.r || l.pr || '' }); }); renderInPerson(); }
 function ipRpe(key, v) { ipDraftSet(d => { if (key) d.slots[key].rpe = d.slots[key].rpe === String(v) ? '' : String(v); else d.rpe = d.rpe === String(v) ? '' : String(v); }); renderInPerson(); }
 function ipPerSide(key) { ipDraftSet(d => { d.slots[key].perSide = !d.slots[key].perSide; }); renderInPerson(); }
@@ -9691,10 +9700,14 @@ function ipSwapOptions(c, name) {
 function ipSwap(key, v) { if (!v) return; ipDraftSet(d => { d.slots[key].exercise = v; }); renderInPerson(); }
 function ipRenderLog(el, c) {
   const d = c.inPerson.draft, keys = d.order || Object.keys(d.slots);
-  const doneEx = keys.filter(k => d.slots[k].sets.some(s => s.done)).length;
+  const doneEx = keys.filter(k => ipDidSomething(d.slots[k])).length;
   const chips = (cur, key) => '<div style="display:flex;gap:4px;margin-top:.35rem">' + [5, 6, 7, 8, 9, 10].map(n => '<button class="btn sm" style="flex:1;padding:6px 0;font-size:12px;' + (String(cur) === String(n) ? 'background:var(--gold);color:var(--black);border-color:var(--gold)' : '') + '" onclick="ipRpe(' + (key ? '\'' + key + '\'' : 'null') + ',' + n + ')">' + n + '</button>').join('') + '</div>';
   const inp = 'background:var(--black);border:1px solid var(--border-2);border-radius:8px;padding:7px 8px;font-weight:700;font-size:15px;width:100%;color:var(--white)';
-  const cards = keys.map(k => { const s = d.slots[k], swapped = s.exercise !== s.prescribed, opts = ipSwapOptions(c, s.prescribed);
+  const cards = keys.map(k => { const s = d.slots[k];
+    if (s.warmup) { const n = s.drills.filter(Boolean).length;
+      return '<div class="card" style="padding:.8rem 1rem;margin-bottom:.6rem" id="ip-' + k + '"><div style="display:flex;gap:.6rem;align-items:baseline"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold)">' + esc((d.letters || {})[k] || k[0]) + '</div><div style="flex:1"><div style="font-weight:700;font-size:14px">' + esc(s.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + IP_WARMUP.note + ' · <b style="color:var(--gold)">' + n + ' of ' + s.drills.length + ' done</b></div></div><button class="btn sm" onclick="ipDrill(\'' + k + '\',\'all\')">' + (n === s.drills.length ? 'Clear' : 'Tick all') + '</button></div>'
+        + IP_WARMUP.drills.map((dr, i) => '<div onclick="ipDrill(\'' + k + '\',' + i + ')" style="display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-top:1px solid var(--border);cursor:pointer"><span style="width:26px;height:26px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;' + (s.drills[i] ? 'background:var(--green-br);color:var(--black);border:1.5px solid var(--green-br)' : 'border:1.5px solid var(--border-2);color:transparent') + '">✓</span><span style="font-size:13px;' + (s.drills[i] ? 'color:var(--dim-2);text-decoration:line-through' : '') + '">' + dr + '</span></div>').join('') + '</div>'; }
+    const swapped = s.exercise !== s.prescribed, opts = ipSwapOptions(c, s.prescribed);
     const rows = s.sets.map((st, i) => '<tr><td style="color:var(--dim-2);font-weight:700;width:22px">' + (i + 1) + '</td>'
       + '<td><input inputmode="decimal" style="' + inp + '" placeholder="' + esc(st.pw) + '" value="' + esc(st.w) + '" onchange="ipVal(\'' + k + '\',' + i + ',\'w\',this.value)"></td>'
       + '<td><input inputmode="numeric" style="' + inp + '" placeholder="' + esc(st.pr) + '" value="' + esc(st.r) + '" onchange="ipVal(\'' + k + '\',' + i + ',\'r\',this.value)"></td>'
@@ -9717,6 +9730,8 @@ function ipRenderLog(el, c) {
 function ipDiscard() { if (!confirm('Discard this session? Nothing has been sent to the client.')) return; ipDraftSet((d, c) => { c.inPerson.draft = null; }); renderInPerson(); }
 // One exercise → the client app's slot-log shape (exactly the fields its weekly send carries).
 function ipSlotLog(rec, s) {
+  if (s.warmup) { const n = (s.drills || []).filter(Boolean).length; if (!n) return null;   // same note the client app writes for its checklist
+    return { weight: '', reps: '', unit: rec.unit || 'lbs', rpe: '', sets: '', ts: rec.doneAt, note: 'Dynamic warm-up: ' + n + '/' + s.drills.length + ' drills', mode: '', perSide: false, totalLoad: null, exercise: s.exercise || '', prescribed: s.prescribed || '', modified: false, pain: false }; }
   const ds = (s.sets || []).filter(x => x.done && (x.w !== '' || x.r !== ''));
   if (!ds.length && !s.rpe) return null;
   const top = ds.slice().sort((a, b) => (ipNum(b.w) || 0) - (ipNum(a.w) || 0))[0] || {};
@@ -9733,7 +9748,7 @@ function ipWeekLogs(rec) {
 }
 function ipFinish() {
   const c0 = ipClient(IP.clientId); if (!c0 || !c0.inPerson || !c0.inPerson.draft) return;
-  const any = Object.values(c0.inPerson.draft.slots).some(s => s.sets.some(x => x.done));
+  const any = Object.values(c0.inPerson.draft.slots).some(ipDidSomething);
   if (!any && !confirm('No sets ticked yet. Save the session as done anyway?')) return;
   let rec;
   ipUpdate(IP.clientId, c => { rec = Object.assign({}, c.inPerson.draft, { doneAt: Date.now() }); c.inPerson.sessions[rec.programId + '|' + rec.sid] = rec; c.inPerson.draft = null; c.inPerson.lastDoneAt = rec.doneAt; });
