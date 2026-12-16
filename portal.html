@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- portal cache-buster v=99 -->
+<!-- portal cache-buster v=100 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2070,7 +2070,7 @@ tagScanRequests();
 // phone's sync device id (?mv=p72&md=…), so the Worker's request log shows which
 // phones are on old code and which link each one opens. Read-only: the device id
 // is never created here (the sync code creates it on the first send).
-var MRS_PORTAL_V = 'v=99';
+var MRS_PORTAL_V = 'v=100';
 function meterTagUrl(url) {
   if (typeof url !== 'string' || url.indexOf('mrs-nutrireader-worker.mrs-system.workers.dev/') === -1 || url.indexOf('mv=') !== -1) return url;
   var dev = '';
@@ -4131,6 +4131,147 @@ function renderUnloggedPastSessionNudge() {
   el.insertBefore(nudge, el.firstChild);
 }
 
+// ══════════════════════════════════════════════════════════════════
+// BONUS SESSIONS (v=100, Justin approved Dec 15) — Arms / Abs & Core / Mobility.
+// Optional extra work on an off day or as a 4th-6th day. Pick any or all
+// three; they run Arms → Core → Mobility. Each type once per day. Built from
+// the exercise library tags (no AI): avatar "avoid", injury "avoid" and the
+// avatar's tier ceiling are respected exactly like the main program. Logged
+// in pdb.bonusLogs[day][type]; travels to the coach as payload.bonusLogs.
+// NOT scored: never touches slotChecks, checkins or the /35 week score.
+// BONUS_LIB is generated from mrs_exercise_library.json (test: e2e-bonus).
+// ══════════════════════════════════════════════════════════════════
+const BONUS_LIB = [{"n":"Dead Bug","p":"Core — Anti-Extension","t":1,"q":"Bodyweight","c":"Press lower back completely flat into floor before moving — lower opposite arm and leg simultaneously, stop before back lifts.","xa":[],"xi":[]},{"n":"Pallof Press","p":"Core — Anti-Rotation","t":1,"q":"Cable / Band","c":"Brace like you are about to take a punch, press out to full extension and hold two seconds — resist every inch of rotation.","xa":[],"xi":[]},{"n":"Plank","p":"Core — Anti-Extension","t":1,"q":"Bodyweight","c":"Full body tension from head to heel, push floor away with forearms, squeeze glutes — a plank is a full body exercise not just shoulders and abs.","xa":[],"xi":[]},{"n":"Side Plank","p":"Core — Anti-Lateral Flexion","t":1,"q":"Bodyweight","c":"Straight line from head to feet, drive hip up away from floor — do not let the hip sag or rotate forward.","xa":[],"xi":[]},{"n":"DB Curl","p":"Arms — Biceps","t":1,"q":"DB","c":"Elbows pinned to your sides, palms up — curl to the shoulder, lower for a slow 2 count. No swinging.","xa":[],"xi":[]},{"n":"Hammer Curl","p":"Arms — Biceps","t":1,"q":"DB","c":"Palms face each other the whole rep, elbows stay still — squeeze at the top, control the way down.","xa":[],"xi":[]},{"n":"Alternating Incline DB Curl","p":"Arms — Biceps","t":2,"q":"DB / Bench","c":"Bench at 45–60°, arms hang straight down — curl one arm at a time without the shoulder rolling forward.","xa":[],"xi":[]},{"n":"Chest-Down Incline Curl","p":"Arms — Biceps","t":2,"q":"DB / Bench","c":"Chest on an incline bench, arms hang straight — curl without lifting the chest or swinging.","xa":[],"xi":[]},{"n":"EZ Bar Curl","p":"Arms — Biceps","t":2,"q":"EZ Bar","c":"Shoulder-width grip on the angled handles, elbows at your sides — curl up, lower slow, no hip drive.","xa":[],"xi":[]},{"n":"Cable Hammer Curl","p":"Arms — Biceps","t":1,"q":"Cable","c":"Rope on the low pulley, palms facing — curl to the shoulders and keep tension on the way down.","xa":[],"xi":[]},{"n":"Concentration Curl","p":"Arms — Biceps","t":1,"q":"DB","c":"Seated, elbow braced on the inside of your thigh — curl slowly and squeeze hard at the top.","xa":[],"xi":[]},{"n":"Lying Cable Curl","p":"Arms — Biceps","t":2,"q":"Cable / Bench","c":"Lie flat with feet toward the low pulley, upper arms still — curl the bar to your forehead under control.","xa":[],"xi":[]},{"n":"Close-Grip Push-Up","p":"Arms — Triceps","t":1,"q":"Bodyweight","c":"Hands just inside shoulder-width, elbows brush your ribs — body in one straight line, chest to the floor.","xa":[],"xi":[]},{"n":"Bench Dip","p":"Arms — Triceps","t":1,"q":"Bench","c":"Hands on the bench edge, hips close to it — lower until elbows reach 90°, no deeper, then press up.","xa":[],"xi":["Shoulder"]},{"n":"Rope Pushdown","p":"Arms — Triceps","t":1,"q":"Cable","c":"Elbows pinned at your sides, push the rope down and pull the ends apart at the bottom.","xa":[],"xi":[]},{"n":"Skull Crusher","p":"Arms — Triceps","t":2,"q":"EZ Bar / DB / Bench","c":"Lying on a bench, upper arms angled slightly back — lower the weight to just behind your head, then extend.","xa":[],"xi":[]},{"n":"Standing Single-Arm Overhead Extension","p":"Arms — Triceps","t":2,"q":"DB","c":"Dumbbell overhead, elbow points to the ceiling — lower behind your head, extend fully, ribs stay down.","xa":[],"xi":[]},{"n":"Cable Incline Triceps Extension","p":"Arms — Triceps","t":2,"q":"Cable / Bench","c":"Incline bench facing away from the cable, elbows by your ears — extend overhead and keep the elbows still.","xa":[],"xi":[]},{"n":"Weighted Bench Dip","p":"Arms — Triceps","t":3,"q":"Bench / Plate","c":"Plate on your lap, lower to 90° only, press up with control — stop if the shoulder pinches.","xa":["Comeback","OG","Builder"],"xi":["Shoulder"]},{"n":"Dead Hang","p":"Arms — Grip","t":1,"q":"Pull-Up Bar","c":"Full grip on the bar, arms straight, shoulders gently pulled down — breathe and hold for time.","xa":[],"xi":[]},{"n":"Heavy Farmer Carry","p":"Arms — Grip","t":2,"q":"DB / KB / Trap Bar","c":"Heaviest weight you can hold with good posture — stand tall, short fast steps, do not let the weights touch your legs.","xa":[],"xi":[]},{"n":"Crunch","p":"Core — Flexion","t":1,"q":"Bodyweight","c":"Lower back stays on the floor, curl the ribs toward the hips — exhale hard at the top, no neck pulling.","xa":[],"xi":[]},{"n":"Reverse Crunch","p":"Core — Flexion","t":1,"q":"Bodyweight","c":"Knees bent, curl the hips off the floor toward your ribs — lower slowly, no swinging.","xa":[],"xi":[]},{"n":"Cable Crunch","p":"Core — Flexion","t":2,"q":"Cable","c":"Kneeling, rope at your head — crunch the ribs toward the hips, hips stay still.","xa":[],"xi":[]},{"n":"Lying Leg Raise","p":"Core — Lower Abs","t":1,"q":"Bodyweight","c":"Hands under hips, lower back pressed down — lower the legs only as far as the back stays flat.","xa":[],"xi":[]},{"n":"Hanging Knee Raise","p":"Core — Lower Abs","t":2,"q":"Pull-Up Bar","c":"Dead hang, then bring the knees up toward the chest without swinging — lower slow.","xa":[],"xi":[]},{"n":"Hanging Leg Raise","p":"Core — Lower Abs","t":3,"q":"Pull-Up Bar","c":"Legs straight, raise to hip height or higher with no swing — control every inch on the way down.","xa":["OG","Builder"],"xi":["Low Back"]},{"n":"Russian Twist","p":"Core — Rotation","t":1,"q":"Bodyweight / Plate","c":"Lean back with a long spine, feet down or up — rotate the shoulders, not just the arms.","xa":[],"xi":["Low Back"]},{"n":"Bicycle Crunch","p":"Core — Rotation","t":1,"q":"Bodyweight","c":"Slow and controlled — elbow toward the opposite knee, fully extend the other leg.","xa":[],"xi":[]},{"n":"Cable Woodchop","p":"Core — Rotation","t":2,"q":"Cable / Band","c":"Rotate through the hips and upper back, arms stay long — control the return.","xa":[],"xi":[]},{"n":"Hollow Body Hold","p":"Core — Anti-Extension","t":2,"q":"Bodyweight","c":"Lower back glued to the floor, arms and legs long — hold just above the floor.","xa":[],"xi":[]},{"n":"90/90 Hip Switch","p":"Mobility — Hips","t":1,"q":"Bodyweight","c":"Sit with both knees at 90°, rotate the knees side to side, keeping the chest tall.","xa":[],"xi":[]},{"n":"Half-Kneeling Hip Flexor Stretch","p":"Mobility — Hips","t":1,"q":"Bodyweight","c":"Squeeze the back glute, tuck the hips under, and shift forward — feel it in the front of the back hip.","xa":[],"xi":[]},{"n":"World's Greatest Stretch","p":"Mobility — Hips","t":1,"q":"Bodyweight","c":"Lunge forward, elbow toward the instep, then rotate the arm to the ceiling — slow and controlled.","xa":[],"xi":[]},{"n":"Deep Squat Hold","p":"Mobility — Hips","t":1,"q":"Bodyweight","c":"Sit into the bottom of a squat, heels down, chest tall — hold onto something if needed.","xa":[],"xi":[]},{"n":"Cat-Cow","p":"Mobility — Spine","t":1,"q":"Bodyweight","c":"On hands and knees, round the back up then let it sag down — move with the breath.","xa":[],"xi":[]},{"n":"Open Book","p":"Mobility — Spine","t":1,"q":"Bodyweight","c":"On your side, knees stacked, open the top arm across your body while eyes follow the hand.","xa":[],"xi":[]},{"n":"Thread the Needle","p":"Mobility — Spine","t":1,"q":"Bodyweight","c":"On hands and knees, slide one arm under your body, then open it to the ceiling.","xa":[],"xi":[]},{"n":"Wall Slide","p":"Mobility — Shoulders","t":1,"q":"Bodyweight","c":"Back and arms on the wall, slide the arms up without the lower back arching off.","xa":[],"xi":[]},{"n":"Band Dislocate","p":"Mobility — Shoulders","t":1,"q":"Band","c":"Wide grip on a light band, arms straight — pass it over your head and back slowly.","xa":[],"xi":[]},{"n":"Hamstring Sweep","p":"Mobility — Legs","t":1,"q":"Bodyweight","c":"Heel out in front, hinge at the hips with a flat back, sweep the arms down and up.","xa":[],"xi":[]},{"n":"Knee-to-Wall Ankle Rock","p":"Mobility — Legs","t":1,"q":"Bodyweight","c":"Foot a few inches from the wall, drive the knee forward over the toes with the heel down.","xa":[],"xi":[]},{"n":"Couch Stretch","p":"Mobility — Legs","t":2,"q":"Bench / Wall","c":"Back knee on a pad against the wall or bench, squeeze the glute, chest tall.","xa":[],"xi":[]}];
+const BONUS_TYPES = [
+  { k:'arms', label:'Arms', mins:25 },
+  { k:'core', label:'Abs & Core', mins:15 },
+  { k:'mobility', label:'Mobility', mins:20 },
+];
+const BONUS_TIER_MAX = { 'Builder':1, 'OG':1, 'Comeback':1, 'Workhorse':2, 'Built Different':2, 'Apex':3 };
+const BONUS_MOB_DOSE = { 'Cat-Cow':'10 slow', 'Thread the Needle':'6 each side', 'Open Book':'8 each side', '90/90 Hip Switch':'10',
+  'Half-Kneeling Hip Flexor Stretch':'45s each side', "World's Greatest Stretch":'5 each side', 'Hamstring Sweep':'10 each leg',
+  'Knee-to-Wall Ankle Rock':'10 each side', 'Wall Slide':'10', 'Band Dislocate':'10', 'Deep Squat Hold':'60s', 'Couch Stretch':'45s each side' };
+const BONUS_MOB_ORDER = ['Cat-Cow','Thread the Needle','Open Book','90/90 Hip Switch','Half-Kneeling Hip Flexor Stretch',"World's Greatest Stretch",
+  'Hamstring Sweep','Knee-to-Wall Ankle Rock','Couch Stretch','Wall Slide','Band Dislocate','Deep Squat Hold'];
+let bonusPicked = {};
+function bonusFlags() {
+  const f = client && client.flags;
+  if (Array.isArray(f)) return f.filter(x => x && x !== 'None');
+  return f && f !== 'None' ? String(f).split(',').map(s => s.trim()).filter(Boolean) : [];
+}
+function bonusPool(prefix) {
+  const av = (client && client.avatar) || '', flags = bonusFlags(), tmax = BONUS_TIER_MAX[av] != null ? BONUS_TIER_MAX[av] : 1;
+  return BONUS_LIB.filter(e => e.p.indexOf(prefix) === 0 && e.t <= tmax && e.xa.indexOf(av) === -1 && !flags.some(f => e.xi.indexOf(f) !== -1));
+}
+// How many of this type were logged BEFORE today: the rotation step, so a
+// session stays the same all day and changes next time.
+function bonusSeed(type) {
+  const logs = portalDb().bonusLogs || {}, today = todayKey();
+  return Object.keys(logs).filter(d => d < today && logs[d] && logs[d][type]).length;
+}
+function bonusRotate(list, seed, n) {
+  if (!list.length) return [];
+  const out = [], start = (seed * n) % list.length;
+  for (let i = 0; i < Math.min(n, list.length); i++) out.push(list[(start + i) % list.length]);
+  return out;
+}
+function bonusDose() {
+  const lv = (client && client.level) || 'Beginner';
+  return lv === 'Advanced' ? { sets:4, reps:'8–12', work:'40s', rounds:4 } : lv === 'Intermediate' ? { sets:3, reps:'10–12', work:'40s', rounds:3 } : { sets:2, reps:'12', work:'30s', rounds:3 };
+}
+function bonusPerSide(e) { return /Concentration|Single-Arm/.test(e.n) ? ' each arm' : ''; }
+function buildBonusSession(types) {
+  const order = BONUS_TYPES.map(t => t.k).filter(k => types.indexOf(k) !== -1), d = bonusDose(), parts = [];
+  const afterWork = k => order.indexOf(k) > 0;
+  order.forEach(k => {
+    const seed = bonusSeed(k);
+    if (k === 'arms') {
+      const bi = bonusRotate(bonusPool('Arms — Biceps'), seed, 3), tri = bonusRotate(bonusPool('Arms — Triceps'), seed, 3);
+      const n = Math.min(3, bi.length, tri.length), blocks = [];
+      for (let i = 0; i < n; i++) blocks.push({ label:'Pair ' + (i + 1) + ' · ' + d.sets + ' sets', items:[
+        { e:bi[i], code:String.fromCharCode(65 + i) + '1', dose:d.sets + ' × ' + d.reps + bonusPerSide(bi[i]) },
+        { e:tri[i], code:String.fromCharCode(65 + i) + '2', dose:/Push-Up/.test(tri[i].n) ? d.sets + ' × max' : d.sets + ' × ' + d.reps + bonusPerSide(tri[i]) }] });
+      const grip = bonusRotate(bonusPool('Arms — Grip'), seed, 1);
+      if (grip.length) blocks.push({ label:'Grip finisher', items:[{ e:grip[0], dose:/Hang/.test(grip[0].n) ? '2 × max hold' : '3 × 40 steps' }] });
+      parts.push({ k:k, title:'Arms', meta:'~25 min · rest 60s after each pair', blocks:blocks });
+    } else if (k === 'core') {
+      const noBar = types.indexOf('arms') !== -1;   // grip is spent after arms
+      const job = p => bonusPool(p).filter(e => !(noBar && /Pull-Up Bar/.test(e.q)));
+      const brace = job('Core — Anti-Extension').filter(e => /Dead Bug|Plank|Hollow/.test(e.n));
+      const side = job('Core — Anti-').filter(e => /Side Plank|Pallof/.test(e.n));
+      const picks = [job('Core — Flexion'), job('Core — Lower Abs'), job('Core — Rotation'), brace, side].map(l => bonusRotate(l, seed, 1)[0]).filter(Boolean);
+      parts.push({ k:k, title:'Abs & Core', meta:'~15 min · circuit · ' + d.rounds + ' rounds · ' + d.work + ' work / 20s rest · 60s between rounds',
+        blocks:[{ label:'Circuit', items:picks.map((e, i) => ({ e:e, code:String(i + 1), dose:/Side Plank/.test(e.n) ? d.work + ' each side' : d.work })) }] });
+    } else {
+      let mob = bonusPool('Mobility').sort((a, b) => BONUS_MOB_ORDER.indexOf(a.n) - BONUS_MOB_ORDER.indexOf(b.n));
+      if (afterWork(k)) mob = mob.filter(e => e.n !== 'Cat-Cow' && e.n !== 'Hamstring Sweep');   // cool-down: holds and stretches
+      parts.push({ k:k, title:'Mobility', meta:(afterWork(k) ? '~15 min · cool-down' : '~20 min') + ' · one slow pass · breathe through every hold',
+        blocks:[{ label:afterWork(k) ? 'Cool-down' : 'Flow', items:mob.map(e => ({ e:e, dose:BONUS_MOB_DOSE[e.n] || '45s' })) }] });
+    }
+  });
+  return parts;
+}
+function bonusDoneToday() { const l = portalDb().bonusLogs || {}; return l[todayKey()] || {}; }
+function renderBonusCard() {
+  const host = document.getElementById('programContent');
+  if (!host || !client) return;
+  let card = document.getElementById('bonusCard');
+  if (!card) { card = document.createElement('div'); card.id = 'bonusCard'; }
+  host.appendChild(card);   // always last, under the program weeks
+  const done = bonusDoneToday();
+  Object.keys(bonusPicked).forEach(k => { if (done[k]) delete bonusPicked[k]; });
+  const picked = BONUS_TYPES.map(t => t.k).filter(k => bonusPicked[k]);
+  const chip = t => {
+    const isDone = !!done[t.k], on = !!bonusPicked[t.k];
+    return '<button type="button" class="bonus-chip" data-k="' + t.k + '" ' + (isDone ? 'disabled' : '') + ' onclick="toggleBonusPick(\'' + t.k + '\')" style="flex:1;min-width:0;border-radius:12px;padding:10px 6px;cursor:' + (isDone ? 'default' : 'pointer') + ';text-align:center;'
+      + 'background:' + (on ? 'rgba(201,162,39,.16)' : 'var(--black3)') + ';border:1px solid ' + (on ? 'var(--gold)' : 'var(--border)') + ';color:var(--white);opacity:' + (isDone ? '.55' : '1') + '">'
+      + '<div style="font-family:Bebas Neue,sans-serif;font-size:18px;letter-spacing:.03em;line-height:1.1">' + (on ? '✓ ' : '') + t.label + '</div>'
+      + '<div style="font-size:10px;color:var(--dim2);margin-top:2px">' + (isDone ? 'Done today' : '~' + t.mins + ' min') + '</div></button>';
+  };
+  let body = '';
+  if (picked.length) {
+    body = buildBonusSession(picked).map(part => '<div class="bonus-part" style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px">'
+      + '<div style="font-family:Bebas Neue,sans-serif;font-size:21px;letter-spacing:.03em;color:var(--white)">' + nrEsc(part.title) + '</div>'
+      + '<div style="font-size:11px;color:var(--dim2);margin-bottom:6px">' + nrEsc(part.meta) + '</div>'
+      + part.blocks.map(b => '<div style="margin-top:8px"><div style="font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:4px">' + nrEsc(b.label) + '</div>'
+        + b.items.map(it => '<div style="padding:4px 0"><div style="display:flex;justify-content:space-between;gap:10px"><span style="font-weight:600;font-size:14px">' + (it.code ? nrEsc(it.code) + ' · ' : '') + nrEsc(it.e.n) + '</span>'
+          + '<span style="font-size:13px;color:var(--dim2);white-space:nowrap">' + nrEsc(it.dose) + '</span></div>'
+          + '<div style="font-size:12px;color:var(--dim);line-height:1.45;margin-top:1px">' + nrEsc(it.e.c) + '</div></div>').join('') + '</div>').join('')
+      + '</div>').join('')
+      + '<button type="button" id="bonusLogBtn" onclick="logBonusSession()" style="width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:var(--gold);color:var(--black);font-weight:700;letter-spacing:.06em;font-size:14px;cursor:pointer">LOG BONUS SESSION</button>';
+  }
+  const allDone = BONUS_TYPES.every(t => done[t.k]);
+  card.style.cssText = 'background:var(--black2);border:1px solid var(--border);border-radius:16px;padding:16px;margin:16px 0';
+  card.innerHTML = '<div style="font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)">Optional</div>'
+    + '<div style="font-family:Bebas Neue,sans-serif;font-size:26px;letter-spacing:.03em;line-height:1.1">Bonus Session</div>'
+    + '<div style="font-size:12px;color:var(--dim2);line-height:1.5;margin:4px 0 12px">Extra work for an off day or a 4th, 5th or 6th day. Pick one or stack them. Your program and weekly score don\'t change.</div>'
+    + '<div style="display:flex;gap:8px">' + BONUS_TYPES.map(chip).join('') + '</div>'
+    + (allDone ? '<div style="font-size:12px;color:var(--green);margin-top:10px">All three done today. Recover well.</div>' : !picked.length ? '<div style="font-size:11px;color:var(--dim);margin-top:10px">Tap one or more to see today\'s session.</div>' : '')
+    + body;
+}
+function toggleBonusPick(k) {
+  if (bonusDoneToday()[k]) return;
+  if (bonusPicked[k]) delete bonusPicked[k]; else bonusPicked[k] = true;
+  renderBonusCard();
+}
+function logBonusSession() {
+  const picked = BONUS_TYPES.map(t => t.k).filter(k => bonusPicked[k] && !bonusDoneToday()[k]);
+  if (!picked.length) return;
+  const parts = buildBonusSession(picked), pdb = portalDb(), day = todayKey(), now = Date.now();
+  if (!pdb.bonusLogs) pdb.bonusLogs = {};
+  if (!pdb.bonusLogs[day]) pdb.bonusLogs[day] = {};
+  parts.forEach(p => { pdb.bonusLogs[day][p.k] = { doneAt:now, exercises:p.blocks.reduce((a, b) => a.concat(b.items.map(it => it.e.n)), []) }; });
+  savePortalDb(pdb);
+  bonusPicked = {};
+  renderBonusCard();
+  showToast('Bonus session logged!');
+  try { deliverCurrentWeek(); } catch (e) {}
+}
+// Hook: runs wherever the program screen is drawn (after the protected
+// renderProgram), so the bonus card is always added last.
+const _bonusNudgeOrig = renderUnloggedPastSessionNudge;
+renderUnloggedPastSessionNudge = function () { _bonusNudgeOrig.apply(this, arguments); try { renderBonusCard(); } catch (e) {} };
+
 function toggleSlotCheck(sessionId, slotKey, event) {
   event.stopPropagation();
   const pdb = portalDb();
@@ -4245,6 +4386,7 @@ function buildWeeklyPayload(offset=0) {
     weekScore:scores.total, scoreBreakdown:scores, streak:pdb.streak, personalBest:pdb.personalBest||0,
     checkins:Object.fromEntries(days.map(d=>[d.key, pdb.checkins[d.key]||null])),
     workoutLogs, slotLogs, mealScans, barcodeScans, avgNutriScore,
+    bonusLogs: Object.fromEntries(days.filter(d => pdb.bonusLogs && pdb.bonusLogs[d.key]).map(d => [d.key, pdb.bonusLogs[d.key]])), // v=100: not scored
     retestDone: pdb.retestDone||{}}; // client "completed my reassessment" signal → coach
 }
 

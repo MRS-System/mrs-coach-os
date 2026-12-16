@@ -905,7 +905,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=99';
+var MRS_COACH_V = 'v=100';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -1118,7 +1118,7 @@ function mergeClientWeek(data) {
   // updatedAt records when new data last came in.
   const retestDone = Object.assign({}, (prev && prev.retestDone) || {}, data.retestDone || {});
   const changed = !prev || weekFingerprint(prev) !== weekFingerprint({ checkins: merged.checkins, slotLogs: merged.slotLogs,
-    workoutLogs: merged.workoutLogs, mealScans: merged.mealScans, barcodeScans: merged.barcodeScans, retestDone: retestDone });
+    workoutLogs: merged.workoutLogs, mealScans: merged.mealScans, barcodeScans: merged.barcodeScans, retestDone: retestDone, bonusLogs: merged.bonusLogs });
   const nowIso = new Date().toISOString();
   c.weeklyData = c.weeklyData.filter(w => w.weekKey !== data.weekKey);
   c.weeklyData.push({
@@ -1139,6 +1139,7 @@ function mergeClientWeek(data) {
     mealScans: merged.mealScans,
     barcodeScans: merged.barcodeScans, // Fix #5: carry packaged-food (barcode) items to the coach
     avgNutriScore: merged.avgNutriScore,
+    bonusLogs: merged.bonusLogs, // v=100: bonus sessions, not scored
     retestDone: retestDone, // client "completed my reassessment" signal
   });
   dropDuplicateMealThumbs(c.weeklyData[c.weeklyData.length - 1]); // v=73: one copy of each photo
@@ -1170,7 +1171,8 @@ function weekFingerprint(w) {
     return v;
   };
   return JSON.stringify(norm({ checkins: w.checkins || {}, slotLogs: w.slotLogs || {}, workoutLogs: w.workoutLogs || [],
-    mealScans: w.mealScans || {}, barcodeScans: w.barcodeScans || {}, retestDone: w.retestDone || {} }));
+    mealScans: w.mealScans || {}, barcodeScans: w.barcodeScans || {}, retestDone: w.retestDone || {},
+    bonusLogs: (w.bonusLogs && Object.keys(w.bonusLogs).length) ? w.bonusLogs : undefined }));   // v=100: absent = old fingerprint
 }
 
 // Fold a newly arrived copy of a week into the stored one. Per day, the copy
@@ -1238,7 +1240,14 @@ function mergeWeekCopies(prev, data) {
   const scored = Object.values(mealScans).reduce((acc, ms) => acc.concat(ms), []).filter(m => typeof m.score === 'number');
   const avgNutriScore = scored.length ? Math.round(scored.reduce((t, m) => t + m.score, 0) / scored.length)
     : (data.avgNutriScore || P.avgNutriScore || null);
-  return { checkins, slotLogs, workoutLogs: Object.values(wl), mealScans, barcodeScans, avgNutriScore };
+  // v=100: bonus sessions (Arms / Core / Mobility) — union by day and type, newest copy wins. Not scored.
+  const bonusLogs = {};
+  [P.bonusLogs || {}, data.bonusLogs || {}].forEach(src => Object.keys(src).forEach(d => {
+    const day = src[d]; if (!day || typeof day !== 'object') return;
+    bonusLogs[d] = bonusLogs[d] || {};
+    Object.keys(day).forEach(k => { const x = bonusLogs[d][k], y = day[k]; if (y && (!x || (y.doneAt || 0) >= (x.doneAt || 0))) bonusLogs[d][k] = y; });
+  }));
+  return { checkins, slotLogs, workoutLogs: Object.values(wl), mealScans, barcodeScans, avgNutriScore, bonusLogs };
 }
 
 // Sweep every client's cloud mailbox: GET /inbox?clientId= returns queued
@@ -6195,7 +6204,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=99';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=100';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -6606,7 +6615,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=99',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=100',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -6898,6 +6907,14 @@ function buildCheckinsPanel(c) {
       return `<div style="font-size:11px;color:var(--dim-2);padding:2px 0">${dn} · S${esc(l.session || '?')}${l.rpe ? ' · RPE ' + esc(l.rpe) : ''}${l.lift ? ' · ' + esc(l.lift) : ''} <span style="color:var(--dim)">(Today tab)</span></div>`;
     }).join('');
     const sessionsHtml = (progHtml || todayHtml) ? progHtml + todayHtml : '<div style="font-size:11px;color:var(--dim);font-style:italic">No sessions logged</div>';
+    // v=100: bonus sessions (not scored) — one line per day
+    const BONUS_NAMES = { arms:'Arms', core:'Abs & Core', mobility:'Mobility' };
+    const bonusHtml = Object.keys(w.bonusLogs || {}).sort().map(d => {
+      const day = w.bonusLogs[d] || {}, ks = ['arms', 'core', 'mobility'].filter(k => day[k]);
+      if (!ks.length) return '';
+      const dn = new Date(d + 'T00:00').toLocaleDateString('en-US', {weekday:'short'});
+      return `<div style="font-size:11px;color:var(--dim-2);padding:2px 0">${esc(dn)} · ${ks.map(k => BONUS_NAMES[k]).join(' + ')} <span style="color:var(--dim)">· ${ks.reduce((n, k) => n + ((day[k].exercises || []).length), 0)} exercises</span></div>`;
+    }).join('');
 
     const scans = w.mealScans || {};
     const mealsHtml = renderCoachMealHistory(scans, rowId);
@@ -6913,6 +6930,7 @@ function buildCheckinsPanel(c) {
     const detail = `
       <div style="font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:6px 0 3px">Sessions</div>
       ${sessionsHtml}
+      ${bonusHtml ? `<div style="font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:8px 0 3px">Bonus sessions · not scored</div>${bonusHtml}` : ''}
       <div style="font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:8px 0 3px">Meals${w.avgNutriScore != null ? ' · avg ' + w.avgNutriScore + '/10' : ''}</div>
       <div>${mealsHtml}</div>
       ${barcodeHtml ? `<div style="font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin:8px 0 3px">Packaged Foods · Barcode</div><div>${barcodeHtml}</div>` : ''}
@@ -8663,7 +8681,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=99';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=100';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
