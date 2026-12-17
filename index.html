@@ -953,7 +953,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=106';
+var MRS_COACH_V = 'v=107';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -2375,7 +2375,7 @@ function renderProfile(clientId) {
 
     <!-- PROGRAM HISTORY -->
     <div class="card">
-      <div class="card-title">Program History</div>
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px">Program History${isChallengeClient(c) ? '' : `<button class="btn sm gold" onclick="openTemplates('${c.id}')" style="font-size:10px">📋 Assign a template</button>`}</div>
       ${progCount === 0 ? `<div class="empty" style="padding:1rem"><div class="empty-text">No programs saved yet.<br>Generate and save a program above.</div></div>` :
       (c.programs || []).slice().reverse().map(p => {
         const isActive = c.activeProgramId === p.id;
@@ -6285,7 +6285,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=106';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=107';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -6697,7 +6697,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=106',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=107',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -8780,7 +8780,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=106';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=107';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
@@ -9777,6 +9777,70 @@ async function ipCatchUpPushes() {
   for (const c of (db().clients || [])) if (c.portalBlobId && c.inPerson && (c.inPerson.lastDoneAt || 0) > (c.portalPushedAt || 0)) await pushPortalProfile(c.id);
 }
 window.addEventListener('load', () => setTimeout(() => { ipCatchUpPushes().catch(() => {}); }, 9000));
+
+// ══════════════════════════════════════════════════════════════════
+// v=107 — PROGRAM TEMPLATES (Justin approved Dec 16)
+// Your own programs (athletic first) live in a PRIVATE database table that only your
+// Cloud Backup login can read (program_templates, owner-only) — never in this public
+// page's code. Client page → Program History → "📋 Assign a template" → pick one →
+// it is COPIED into the client's programs and made active (their old program stays in
+// Program History), and their link updates like any program change. Editing a client's
+// copy never changes your template. The last list loaded is kept on this phone so it
+// still opens without signal.
+// ══════════════════════════════════════════════════════════════════
+const TPL_CACHE = 'mrs_templates_v1';
+let _tplState = { clientId: null, list: null, from: '', err: '' };
+function tplCached() { try { return JSON.parse(localStorage.getItem(TPL_CACHE) || 'null'); } catch (e) { return null; } }
+async function tplFetch() {
+  const sb = sbClient(); if (!sb) throw new Error('database library not loaded');
+  const s = (await sb.auth.getSession()).data;
+  if (!s || !s.session) throw new Error('signed out');
+  const r = await sb.from('program_templates').select('id,title,track,summary,weeks,days_per_week,block1,block2,updated_at').eq('archived', false).order('title');
+  if (r.error) throw new Error(r.error.message || 'database error');
+  const list = r.data || [];
+  try { localStorage.setItem(TPL_CACHE, JSON.stringify({ at: Date.now(), list })); } catch (e) {}
+  return list;
+}
+async function openTemplates(clientId) {
+  _tplState = { clientId, list: null, from: '', err: '' };
+  tplRender();
+  try { _tplState.list = await tplFetch(); _tplState.from = 'live'; }
+  catch (e) { const c = tplCached(); _tplState.err = String(e && e.message || e); if (c && c.list) { _tplState.list = c.list; _tplState.from = 'cache'; } else _tplState.list = []; }
+  tplRender();
+}
+function tplClose() { const m = document.getElementById('tplModal'); if (m) m.remove(); }
+function tplRender() {
+  let m = document.getElementById('tplModal');
+  if (!m) { m = document.createElement('div'); m.id = 'tplModal'; m.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center'; m.addEventListener('click', e => { if (e.target === m) tplClose(); }); document.body.appendChild(m); }
+  const c = (db().clients || []).find(x => x.id === _tplState.clientId), L = _tplState.list;
+  const body = L === null ? '<div style="color:var(--dim-2);font-size:13px;padding:1rem 0">Loading your templates…</div>'
+    : !L.length ? '<div style="color:var(--dim-2);font-size:13px;padding:1rem 0;line-height:1.6">' + (/signed out/.test(_tplState.err) ? 'Sign in to <b>Cloud Backup</b> (menu, bottom) to load your templates.' : _tplState.err ? 'Couldn’t load templates (' + esc(_tplState.err.slice(0, 60)) + '). Check your signal and try again.' : 'No templates yet.') + '</div>'
+    : L.map(t => { const n = (() => { try { return ipSessions(t).length; } catch (e) { return 0; } })();
+        return '<div class="card" style="padding:.8rem 1rem;margin-bottom:.6rem"><div style="display:flex;gap:.6rem;align-items:flex-start"><div style="flex:1"><div style="font-weight:700">' + esc(t.title) + '</div>'
+          + '<div style="font-size:12px;color:var(--dim-2);margin-top:2px">' + esc([t.track, t.weeks ? t.weeks + ' weeks' : '', t.days_per_week ? t.days_per_week + ' days/week' : '', n + ' sessions'].filter(Boolean).join(' · ')) + '</div>'
+          + (t.summary ? '<div style="font-size:12px;color:var(--dim-2);margin-top:4px;line-height:1.5">' + esc(t.summary) + '</div>' : '') + '</div>'
+          + '<button class="btn sm gold" ' + (n ? '' : 'disabled title="No sessions the app can read" ') + 'onclick="assignTemplate(\'' + esc(t.id) + '\')">Assign</button></div></div>'; }).join('');
+  m.innerHTML = '<div style="background:var(--black);border:1px solid var(--border-2);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:85vh;overflow:auto;padding:1.1rem 1rem 2rem">'
+    + '<div style="display:flex;align-items:center;margin-bottom:.5rem"><div style="flex:1"><div class="card-title" style="margin:0">📋 Templates</div><div style="font-size:12px;color:var(--dim-2)">for ' + esc(c ? c.name : '') + (_tplState.from === 'cache' ? ' · saved copy (offline)' : '') + '</div></div><button class="btn sm" onclick="tplClose()">Close</button></div>'
+    + body + '</div>';
+}
+function assignTemplate(tplId) {
+  const t = (_tplState.list || []).find(x => x.id === tplId); if (!t) return;
+  const d0 = db(), c0 = (d0.clients || []).find(x => x.id === _tplState.clientId); if (!c0) return;
+  if (!ipSessions(t).length) { toast('That template has no sessions the app can read.'); return; }
+  if (!confirm('Assign "' + t.title + '" to ' + c0.name + '?\n\nIt becomes their active program, starting with Week 1 this week. Their current program stays in Program History.')) return;
+  const d = db(), c = d.clients.find(x => x.id === _tplState.clientId);
+  c.programs = c.programs || [];
+  const p = { id: 'p_' + Date.now(), date: Date.now(), title: t.title, avatar: c.avatar, level: c.level, freq: c.freq, goal: c.goal, flags: [...(c.flags || [])],
+    block1: t.block1 || '', block2: t.block2 || '', block1Only: false, templateId: t.id, templateAt: t.updated_at || null };
+  c.programs.push(p);
+  c.activeProgramId = p.id;
+  saveDb(d);
+  schedulePortalPush(c.id);
+  tplClose();
+  toast('"' + t.title + '" assigned to ' + c.name + ' ✓');
+  renderProfile(c.id);
+}
 </script>
 </body>
 </html>
