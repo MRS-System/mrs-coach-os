@@ -953,7 +953,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=107';
+var MRS_COACH_V = 'v=108';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -6285,7 +6285,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=107';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=108';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -6697,7 +6697,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=107',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=108',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -8780,7 +8780,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=107';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=108';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
@@ -9522,6 +9522,15 @@ const IP_WARMUP = { note: '10–15 yd each · a few steps between reps',
     'Lateral Shuffle + Overhead Raise (down and back)', 'Lateral Shuffle (down and back)', 'Carioca (down and back)',
     'A-Skip', 'High Knees', 'Falling Start \u00d7 2'] };
 const ipIsWarmup = n => /^dynamic warm[\s-]?up$/i.test(String(n || '').trim());
+// v=108: the three mobility flows (identical to the client app's MOBILITY_FLOWS, test e2e-flows).
+const IP_FLOWS = [{"name": "Lower Mobility Flow", "note": "1 round · slow and controlled", "items": [{"n": "Cat-Cow", "d": "10 slow", "c": "On hands and knees, round the back up then let it sag down — move with the breath."}, {"n": "Open Book", "d": "8 each side", "c": "On your side, knees stacked, open the top arm across your body while eyes follow the hand."}, {"n": "90/90 Hip Switch", "d": "10", "c": "Sit with both knees at 90°, rotate the knees side to side, keeping the chest tall."}, {"n": "Half-Kneeling Hip Flexor Stretch", "d": "45s each side", "c": "Squeeze the back glute, tuck the hips under, and shift forward — feel it in the front of the back hip."}, {"n": "Hamstring Sweep", "d": "10 each leg", "c": "Heel out in front, hinge at the hips with a flat back, sweep the arms down and up."}, {"n": "Knee-to-Wall Ankle Rock", "d": "10 each side", "c": "Foot a few inches from the wall, drive the knee forward over the toes with the heel down."}, {"n": "Couch Stretch", "d": "45s each side", "c": "Back knee on a pad against the wall or bench, squeeze the glute, chest tall."}, {"n": "Deep Squat Hold", "d": "60s", "c": "Sit into the bottom of a squat, heels down, chest tall — hold onto something if needed."}]}, {"name": "Upper Mobility Flow", "note": "2 rounds · tick each move after round 2", "items": [{"n": "Cat-Cow", "d": "10 slow", "c": "On hands and knees, round the back up then let it sag down — move with the breath."}, {"n": "Thread the Needle", "d": "6 each side", "c": "On hands and knees, slide one arm under your body, then open it to the ceiling."}, {"n": "Open Book", "d": "8 each side", "c": "On your side, knees stacked, open the top arm across your body while eyes follow the hand."}, {"n": "Wall Slide", "d": "10", "c": "Back and arms on the wall, slide the arms up without the lower back arching off."}, {"n": "Band Dislocate", "d": "10", "c": "Wide grip on a light band, arms straight — pass it over your head and back slowly."}, {"n": "Band Pull-Apart", "d": "15", "c": "Arms straight, lead with pinkies to externally rotate — squeeze shoulder blades at end range of every rep."}]}, {"name": "Recovery Circuit", "note": "2 rounds · tick each move after round 2", "items": [{"n": "Cat-Cow", "d": "10 slow", "c": "On hands and knees, round the back up then let it sag down — move with the breath."}, {"n": "Thread the Needle", "d": "6 each side", "c": "On hands and knees, slide one arm under your body, then open it to the ceiling."}, {"n": "Open Book", "d": "8 each side", "c": "On your side, knees stacked, open the top arm across your body while eyes follow the hand."}, {"n": "90/90 Hip Switch", "d": "10", "c": "Sit with both knees at 90°, rotate the knees side to side, keeping the chest tall."}, {"n": "Half-Kneeling Hip Flexor Stretch", "d": "45s each side", "c": "Squeeze the back glute, tuck the hips under, and shift forward — feel it in the front of the back hip."}, {"n": "World's Greatest Stretch", "d": "5 each side", "c": "Lunge forward, elbow toward the instep, then rotate the arm to the ceiling — slow and controlled."}, {"n": "Hamstring Sweep", "d": "10 each leg", "c": "Heel out in front, hinge at the hips with a flat back, sweep the arms down and up."}, {"n": "Knee-to-Wall Ankle Rock", "d": "10 each side", "c": "Foot a few inches from the wall, drive the knee forward over the toes with the heel down."}, {"n": "Couch Stretch", "d": "45s each side", "c": "Back knee on a pad against the wall or bench, squeeze the glute, chest tall."}, {"n": "Wall Slide", "d": "10", "c": "Back and arms on the wall, slide the arms up without the lower back arching off."}, {"n": "Band Dislocate", "d": "10", "c": "Wide grip on a light band, arms straight — pass it over your head and back slowly."}, {"n": "Deep Squat Hold", "d": "60s", "c": "Sit into the bottom of a squat, heels down, chest tall — hold onto something if needed."}]}];
+const ipChecklist = n => { const t = String(n || '').trim();
+  if (ipIsWarmup(t)) return { id: 'warmup', label: 'Dynamic warm-up', unit: 'drills', note: IP_WARMUP.note, items: IP_WARMUP.drills.map(d => ({ n: d })) };
+  const i = IP_FLOWS.findIndex(f => f.name.toLowerCase() === t.toLowerCase());
+  return i < 0 ? null : { id: 'flow' + i, label: IP_FLOWS[i].name, unit: 'moves', note: IP_FLOWS[i].note, items: IP_FLOWS[i].items }; };
+const ipSlotChecklist = s => ipChecklist(s.prescribed) || ipChecklist(s.exercise) || ipChecklist('Dynamic Warm-Up');
+// Folded = only the top line shows. Checklists start folded and fold when complete; exercises fold when every set is ticked.
+const ipFolded = s => typeof s.fold === 'boolean' ? s.fold : s.warmup ? true : (s.sets || []).length > 0 && s.sets.every(x => x.done);
 const ipDidSomething = s => (s.sets || []).some(x => x.done) || (s.drills || []).some(Boolean);
 let IP = { clientId: null, q: '' };
 function ipYmd(ms) { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -9649,7 +9658,7 @@ function ipRenderPreview(el, c, pickSid) {
   const s = list.find(x => x.sid === (pickSid || IP.pick)) || ipNext(c, p, list, done) || list[0];
   IP.pick = s.sid;
   const prev = ((c.inPerson || {}).sessions || {})[ipRecKey(p, s.sid)];   // a client never coached in person has no record yet
-  const rows = s.slots.map(sl => { const l = ipIsWarmup(sl.exercise) ? IP_WARMUP.drills.length + ' drills · ' + IP_WARMUP.note : ipLastText(ipLast(c, sl.exercise));
+  const rows = s.slots.map(sl => { const cl = ipChecklist(sl.exercise), l = cl ? cl.items.length + ' ' + cl.unit + ' · ' + cl.note : ipLastText(ipLast(c, sl.exercise));
     return '<div style="display:flex;gap:.7rem;padding:.55rem 0;border-bottom:1px solid var(--border)"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold);width:16px">' + esc(sl.letter) + '</div><div><div style="font-weight:700;font-size:13px">' + esc(sl.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + esc(sl.spec) + '</div>' + (l ? '<div style="font-size:11px;color:var(--green-br)">' + esc(l) + '</div>' : '') + '</div></div>'; }).join('');
   el.innerHTML = head
     + '<div style="font-size:11px;letter-spacing:.08em;color:var(--dim-2);font-weight:700;text-transform:uppercase">' + esc(p.title || 'Program') + ' · Week ' + s.wk + ' · Currently week ' + ipCurrentWeek(c, p) + '</div>'
@@ -9666,7 +9675,7 @@ function ipStart(id, sid) {
     s.slots.forEach(sl => {
       const l = ipLast(c, sl.exercise), sp = ipSpec(sl.spec), was = prev && prev.slots && prev.slots[sl.key];
       const lw = l && l.sets.length ? (l.sets.map(x => ipNum(x.w)).filter(x => x != null).sort((a, b) => b - a)[0]) : null;
-      if (!was && ipIsWarmup(sl.exercise)) { slots[sl.key] = { exercise: sl.exercise, prescribed: sl.exercise, spec: sl.spec, rpe: '', perSide: false, warmup: true, drills: IP_WARMUP.drills.map(() => false), sets: [] }; return; }
+      const cl = ipChecklist(sl.exercise); if (!was && cl) { slots[sl.key] = { exercise: sl.exercise, prescribed: sl.exercise, spec: sl.spec, rpe: '', perSide: false, warmup: true, list: cl.id, drills: cl.items.map(() => false), sets: [] }; return; }
       slots[sl.key] = was ? JSON.parse(JSON.stringify(was)) : { exercise: sl.exercise, prescribed: sl.exercise, spec: sl.spec, rpe: '', perSide: !!(l && l.perSide),
         sets: Array.from({ length: sp.sets }, () => ({ w: '', r: '', done: false, pw: lw != null ? String(lw) : '', pr: sp.reps || (l && l.sets[0] && l.sets[0].r) || '' })) };
     });
@@ -9680,10 +9689,12 @@ function ipTick(key, i) {
   ipDraftSet(d => { const sets = d.slots[key].sets, s = sets[i];
     if (!s.done) { if (s.w === '') s.w = s.pw || ''; if (s.r === '') s.r = s.pr || ''; s.done = true;
       for (let j = i + 1; j < sets.length; j++) { if (!sets[j].done) { sets[j].pw = s.w; sets[j].pr = s.r; } } }
-    else s.done = false; });
+    else s.done = false;
+    delete d.slots[key].fold; });   // last set ticked → the exercise folds to its numbers; unticked → it opens
   renderInPerson();
 }
-function ipDrill(key, i) { ipDraftSet(d => { const s = d.slots[key]; if (i === 'all') { const all = s.drills.every(Boolean); s.drills = s.drills.map(() => !all); } else s.drills[i] = !s.drills[i]; }); renderInPerson(); }
+function ipDrill(key, i) { ipDraftSet(d => { const s = d.slots[key]; if (i === 'all') { const all = s.drills.every(Boolean); s.drills = s.drills.map(() => !all); } else s.drills[i] = !s.drills[i]; if (s.drills.every(Boolean)) delete s.fold; }); renderInPerson(); }
+function ipFold(key) { ipDraftSet(d => { const s = d.slots[key]; s.fold = !ipFolded(s); }); renderInPerson(); }
 function ipAddSet(key) { ipDraftSet(d => { const sets = d.slots[key].sets, l = sets[sets.length - 1] || {}; sets.push({ w: '', r: '', done: false, pw: l.w || l.pw || '', pr: l.r || l.pr || '' }); }); renderInPerson(); }
 function ipRpe(key, v) { ipDraftSet(d => { if (key) d.slots[key].rpe = d.slots[key].rpe === String(v) ? '' : String(v); else d.rpe = d.rpe === String(v) ? '' : String(v); }); renderInPerson(); }
 function ipPerSide(key) { ipDraftSet(d => { d.slots[key].perSide = !d.slots[key].perSide; }); renderInPerson(); }
@@ -9704,15 +9715,19 @@ function ipRenderLog(el, c) {
   const chips = (cur, key) => '<div style="display:flex;gap:4px;margin-top:.35rem">' + [5, 6, 7, 8, 9, 10].map(n => '<button class="btn sm" style="flex:1;padding:6px 0;font-size:12px;' + (String(cur) === String(n) ? 'background:var(--gold);color:var(--black);border-color:var(--gold)' : '') + '" onclick="ipRpe(' + (key ? '\'' + key + '\'' : 'null') + ',' + n + ')">' + n + '</button>').join('') + '</div>';
   const inp = 'background:var(--black);border:1px solid var(--border-2);border-radius:8px;padding:7px 8px;font-weight:700;font-size:15px;width:100%;color:var(--white)';
   const cards = keys.map(k => { const s = d.slots[k];
-    if (s.warmup) { const n = s.drills.filter(Boolean).length;
-      return '<div class="card" style="padding:.8rem 1rem;margin-bottom:.6rem" id="ip-' + k + '"><div style="display:flex;gap:.6rem;align-items:baseline"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold)">' + esc((d.letters || {})[k] || k[0]) + '</div><div style="flex:1"><div style="font-weight:700;font-size:14px">' + esc(s.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + IP_WARMUP.note + ' · <b style="color:var(--gold)">' + n + ' of ' + s.drills.length + ' done</b></div></div><button class="btn sm" onclick="ipDrill(\'' + k + '\',\'all\')">' + (n === s.drills.length ? 'Clear' : 'Tick all') + '</button></div>'
-        + IP_WARMUP.drills.map((dr, i) => '<div onclick="ipDrill(\'' + k + '\',' + i + ')" style="display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-top:1px solid var(--border);cursor:pointer"><span style="width:26px;height:26px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;' + (s.drills[i] ? 'background:var(--green-br);color:var(--black);border:1.5px solid var(--green-br)' : 'border:1.5px solid var(--border-2);color:transparent') + '">✓</span><span style="font-size:13px;' + (s.drills[i] ? 'color:var(--dim-2);text-decoration:line-through' : '') + '">' + dr + '</span></div>').join('') + '</div>'; }
+    const lt = esc((d.letters || {})[k] || k[0]), fo = ipFolded(s), chev = '<span style="color:var(--dim-2);font-size:13px;width:16px;text-align:center">' + (fo ? '▸' : '▾') + '</span>';
+    if (s.warmup) { const cl = ipSlotChecklist(s), n = s.drills.filter(Boolean).length, all = n === s.drills.length;
+      return '<div class="card" style="padding:.8rem 1rem;margin-bottom:.6rem" id="ip-' + k + '"><div onclick="ipFold(\'' + k + '\')" style="display:flex;gap:.6rem;align-items:center;cursor:pointer"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold)">' + lt + '</div><div style="flex:1"><div style="font-weight:700;font-size:14px">' + esc(s.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + (fo ? '' : esc(cl.note) + ' · ') + '<b style="color:' + (all ? 'var(--green-br)' : 'var(--gold)') + '">' + (all ? '✓ ' : '') + n + ' of ' + s.drills.length + ' done</b></div></div>' + chev + '<button class="btn sm" onclick="event.stopPropagation();ipDrill(\'' + k + '\',\'all\')">' + (all ? 'Clear' : 'Tick all') + '</button></div>'
+        + (fo ? '' : cl.items.map((dr, i) => '<div onclick="ipDrill(\'' + k + '\',' + i + ')" style="display:flex;align-items:center;gap:.6rem;padding:.45rem 0;border-top:1px solid var(--border);cursor:pointer"><span style="width:26px;height:26px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;' + (s.drills[i] ? 'background:var(--green-br);color:var(--black);border:1.5px solid var(--green-br)' : 'border:1.5px solid var(--border-2);color:transparent') + '">✓</span><span style="font-size:13px;' + (s.drills[i] ? 'color:var(--dim-2);text-decoration:line-through' : '') + '">' + esc(dr.n) + '</span>' + (dr.d ? '<span style="font-size:12px;color:var(--gold)">' + esc(dr.d) + '</span>' : '') + '</div>').join('')) + '</div>'; }
+    if (fo) { const ds = s.sets.filter(x => x.done), u = d.unit;
+      const sum = ds.length ? '✓ ' + ds.map(x => (x.w !== '' ? (s.perSide ? '2×' : '') + x.w + '×' : '') + (x.r || '—')).join(', ') + (ds.some(x => x.w !== '') ? ' ' + u : '') + (s.rpe ? ' · RPE ' + s.rpe : '') : 'Tap to open';
+      return '<div class="card" style="padding:.8rem 1rem;margin-bottom:.6rem" id="ip-' + k + '"><div onclick="ipFold(\'' + k + '\')" style="display:flex;gap:.6rem;align-items:center;cursor:pointer"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold)">' + lt + '</div><div style="flex:1"><div style="font-weight:700;font-size:14px">' + esc(s.exercise) + '</div><div class="ip-fold-sum" style="font-size:12px;color:var(--green-br);font-weight:600">' + esc(sum) + '</div></div>' + chev + '</div></div>'; }
     const swapped = s.exercise !== s.prescribed, opts = ipSwapOptions(c, s.prescribed);
     const rows = s.sets.map((st, i) => '<tr><td style="color:var(--dim-2);font-weight:700;width:22px">' + (i + 1) + '</td>'
       + '<td><input inputmode="decimal" style="' + inp + '" placeholder="' + esc(st.pw) + '" value="' + esc(st.w) + '" onchange="ipVal(\'' + k + '\',' + i + ',\'w\',this.value)"></td>'
       + '<td><input inputmode="numeric" style="' + inp + '" placeholder="' + esc(st.pr) + '" value="' + esc(st.r) + '" onchange="ipVal(\'' + k + '\',' + i + ',\'r\',this.value)"></td>'
       + '<td style="width:40px"><button onclick="ipTick(\'' + k + '\',' + i + ')" style="width:32px;height:32px;border-radius:50%;border:1.5px solid ' + (st.done ? 'var(--green-br);background:var(--green-br);color:var(--black)' : 'var(--border-2);background:none;color:transparent') + ';font-weight:800">✓</button></td></tr>').join('');
-    return '<div class="card" style="padding:.8rem 1rem;margin-bottom:.6rem" id="ip-' + k + '"><div style="display:flex;gap:.6rem;align-items:baseline"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold)">' + esc((d.letters || {})[k] || k[0]) + '</div><div style="flex:1"><div style="font-weight:700;font-size:14px">' + esc(s.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + esc(s.spec || '') + (swapped ? ' · swapped from ' + esc(s.prescribed) : '') + '</div></div></div>'
+    return '<div class="card" style="padding:.8rem 1rem;margin-bottom:.6rem" id="ip-' + k + '"><div onclick="ipFold(\'' + k + '\')" style="display:flex;gap:.6rem;align-items:center;cursor:pointer"><div style="font-family:Bebas Neue,sans-serif;font-size:18px;color:var(--gold)">' + lt + '</div><div style="flex:1"><div style="font-weight:700;font-size:14px">' + esc(s.exercise) + '</div><div style="font-size:12px;color:var(--dim-2)">' + esc(s.spec || '') + (swapped ? ' · swapped from ' + esc(s.prescribed) : '') + '</div></div>' + chev + '</div>'
       + '<table style="width:100%;border-collapse:collapse;margin-top:.4rem"><tr style="font-size:9px;letter-spacing:.12em;color:var(--dim)"><td>SET</td><td>' + d.unit.toUpperCase() + '</td><td>REPS</td><td></td></tr>' + rows + '</table>'
       + '<div style="display:flex;gap:.4rem;margin-top:.4rem;flex-wrap:wrap"><button class="btn sm" onclick="ipAddSet(\'' + k + '\')">+ Set</button><button class="btn sm" onclick="ipPerSide(\'' + k + '\')" style="' + (s.perSide ? 'color:var(--gold);border-color:var(--gold)' : '') + '">' + (s.perSide ? '✓ ' : '') + 'Per hand (2 DBs/KBs)</button>'
       + (opts.length ? '<select class="btn sm" style="max-width:150px" onchange="ipSwap(\'' + k + '\',this.value)"><option value="">Swap…</option>' + (swapped ? '<option value="' + esc(s.prescribed) + '">↩ ' + esc(s.prescribed) + '</option>' : '') + opts.map(o => '<option>' + esc(o) + '</option>').join('') + '</select>' : '') + '</div>'
@@ -9731,7 +9746,8 @@ function ipDiscard() { if (!confirm('Discard this session? Nothing has been sent
 // One exercise → the client app's slot-log shape (exactly the fields its weekly send carries).
 function ipSlotLog(rec, s) {
   if (s.warmup) { const n = (s.drills || []).filter(Boolean).length; if (!n) return null;   // same note the client app writes for its checklist
-    return { weight: '', reps: '', unit: rec.unit || 'lbs', rpe: '', sets: '', ts: rec.doneAt, note: 'Dynamic warm-up: ' + n + '/' + s.drills.length + ' drills', mode: '', perSide: false, totalLoad: null, exercise: s.exercise || '', prescribed: s.prescribed || '', modified: false, pain: false }; }
+    const cl = ipSlotChecklist(s);
+    return { weight: '', reps: '', unit: rec.unit || 'lbs', rpe: '', sets: '', ts: rec.doneAt, note: cl.label + ': ' + n + '/' + s.drills.length + ' ' + cl.unit, mode: '', perSide: false, totalLoad: null, exercise: s.exercise || '', prescribed: s.prescribed || '', modified: false, pain: false }; }
   const ds = (s.sets || []).filter(x => x.done && (x.w !== '' || x.r !== ''));
   if (!ds.length && !s.rpe) return null;
   const top = ds.slice().sort((a, b) => (ipNum(b.w) || 0) - (ipNum(a.w) || 0))[0] || {};
