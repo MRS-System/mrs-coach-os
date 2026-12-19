@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<!-- portal cache-buster v=108 -->
+<!-- portal cache-buster v=109 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2033,7 +2033,7 @@ tagScanRequests();
 // phone's sync device id (?mv=p72&md=…), so the Worker's request log shows which
 // phones are on old code and which link each one opens. Read-only: the device id
 // is never created here (the sync code creates it on the first send).
-var MRS_PORTAL_V = 'v=108';
+var MRS_PORTAL_V = 'v=109';
 function meterTagUrl(url) {
   if (typeof url !== 'string' || url.indexOf('mrs-nutrireader-worker.mrs-system.workers.dev/') === -1 || url.indexOf('mv=') !== -1) return url;
   var dev = '';
@@ -5864,6 +5864,270 @@ function shareChallengeCard() {
   }, 'image/png');
 }
 var CARD_BTN = '<button onclick="openChallengeCard()" style="width:100%;margin-top:12px;padding:13px;background:var(--gold);border:none;border-radius:11px;color:var(--black);font-family:\'Bebas Neue\',sans-serif;font-size:18px;letter-spacing:.08em;cursor:pointer">🏆 Get my Challenge card</button>';
+
+// LIFT-CORE-START (v=109) — identical copy in both apps; e2e-lift checks they match.
+// Pounds moved = weight x reps x sets, from the sets the client already logs.
+// Per-hand dumbbells count double; bodyweight work counts 0; kg is converted;
+// ranges ("8-10") take the low end; lists ("10,10,8" or "60/65/70") are summed
+// set by set. Anything implausible counts 0 rather than inflating the proof.
+var LIFT_OBJECTS = [
+  { lb: 13000, one: 'a full-grown elephant', many: 'full-grown elephants', note: 'An adult African elephant weighs about 13,000 lb.' },
+  { lb: 5000, one: 'a pickup truck', many: 'pickup trucks', note: 'A full-size pickup weighs about 5,000 lb.' },
+  { lb: 3000, one: 'a small car', many: 'small cars', note: 'A small car weighs about 3,000 lb.' },
+  { lb: 1100, one: 'a horse', many: 'horses', note: 'A horse weighs about 1,100 lb.' },
+  { lb: 1000, one: 'a grand piano', many: 'grand pianos', note: 'A concert grand piano weighs about 1,000 lb.' },
+  { lb: 500, one: 'a motorcycle', many: 'motorcycles', note: 'A big touring motorcycle weighs about 500 lb.' },
+  { lb: 400, one: 'a silverback gorilla', many: 'silverback gorillas', note: 'A silverback gorilla weighs about 400 lb.' }
+];
+var LIFT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+function liftNums(v) { return (String(v == null ? '' : v).match(/\d+(?:\.\d+)?/g) || []).map(parseFloat); }
+function liftLogLbs(log) {
+  if (!log || typeof log !== 'object') return 0;
+  var k = /^kg/i.test(String(log.unit || '')) ? 2.20462 : 1, tot = 0, note = String(log.note || '');
+  if (note.indexOf('Coached in person: ') === 0) {
+    note.slice(19).split(',').forEach(function (p) {
+      var m = p.trim().match(/^(2×)?(\d+(?:\.\d+)?)×(\d+)/);
+      if (m) { var w = parseFloat(m[2]), r = parseInt(m[3], 10); if (w <= 1500 && r <= 100) tot += (m[1] ? 2 : 1) * w * r; }
+    });
+    tot *= k;
+  } else {
+    if (String(log.mode || '') === 'Bodyweight') return 0;
+    var side = log.perSide ? 2 : 1, ws = liftNums(log.weight), rs = liftNums(log.reps);
+    if (/\d\s*[-–]\s*\d/.test(String(log.reps || ''))) rs = rs.slice(0, 1);
+    var sets = liftNums(log.sets)[0] || 1;
+    if (!ws.length || !rs.length || sets > 20) return 0;
+    if (ws.some(function (w) { return w > 1500; }) || rs.some(function (r) { return r > 100; })) return 0;
+    if (ws.length > 1 && rs.length === ws.length) ws.forEach(function (w, i) { tot += w * rs[i]; });
+    else if (rs.length > 1) tot = ws[0] * rs.reduce(function (a, b) { return a + b; }, 0);
+    else if (ws.length > 1) tot = ws.reduce(function (a, b) { return a + b; }, 0) * rs[0];
+    else tot = ws[0] * rs[0] * sets;
+    tot *= side * k;
+  }
+  return tot > 0 && tot < 100000 ? Math.round(tot) : 0;
+}
+function liftObject(total) {
+  for (var i = 0; i < LIFT_OBJECTS.length; i++) {
+    var o = LIFT_OBJECTS[i];
+    if (total >= o.lb) {
+      var n = Math.floor(total / o.lb);
+      return { line: 'More than ' + (n > 1 ? (LIFT_WORDS[n] || n) + ' ' + o.many : o.one) + '.', note: o.note };
+    }
+  }
+  return null;
+}
+function liftFmt(n) { return Math.round(n || 0).toLocaleString('en-US'); }
+// LIFT-CORE-END
+
+// ── Lift totals: proof after every session + at the end of the week (v=109, Justin Dec 18) ──
+// Built only from the sets already saved in slotChecks (client's own logs and
+// coached-in-person logs). Display only: nothing here writes to slotChecks,
+// the weekly send or the score. Copy lines from Justin's book, approved Dec 18.
+var LIFT_SEEN_KEY = 'mrs_lift_seen_v1';
+var LIFT_Q_SESSION = 'The dark reps are the deposit. The moment is the withdrawal.';
+var LIFT_Q_WEEK = 'Horsepower is not created in the moment. It is revealed.';
+function liftDayKey(ts) { var d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function liftEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function liftSessLabel(sid) { var m = /^prog-w(\d+)-s(\d+)$/.exec(sid); return m ? 'Week ' + m[1] + ' · Session ' + m[2] : 'Session'; }
+function liftExName(sid, key, log) {
+  if (log && log.exercise) return log.exercise;
+  if (log && log.prescribed) return log.prescribed;
+  var idx = parseInt(String(key).slice(1), 10), cards = document.querySelectorAll('#sess-' + sid + ' .prog-slot-card');
+  var el = cards[idx] && cards[idx].querySelector('.prog-slot-exercise');
+  return el ? el.textContent.trim() : 'Exercise';
+}
+function liftDetail(log) {
+  if (/^Coached in person/.test(String(log.note || ''))) return 'Coached in person';
+  var u = /^kg/i.test(String(log.unit || '')) ? ' kg' : '';
+  var a = log.sets && log.reps ? log.sets + ' × ' + log.reps : (log.reps || '');
+  return a + (log.weight ? ' @ ' + log.weight + u + (log.perSide ? ' each hand' : '') : '');
+}
+function liftTopW(log) {   // heaviest single weight in the log, in lb, as entered (per hand stays per hand)
+  var k = /^kg/i.test(String(log.unit || '')) ? 2.20462 : 1, note = String(log.note || ''), ws;
+  if (note.indexOf('Coached in person: ') === 0) ws = (note.slice(19).match(/(\d+(?:\.\d+)?)×\d+/g) || []).map(function (p) { return parseFloat(p); });
+  else ws = liftNums(log.weight);
+  ws = ws.filter(function (w) { return w > 0 && w <= 1500; });
+  return ws.length ? Math.round(Math.max.apply(null, ws) * k) : 0;
+}
+function liftSession(sid) {
+  var sc = (portalDb().slotChecks || {})[sid] || {}, rows = [], total = 0;
+  Object.keys(sc).forEach(function (k) {
+    if (!/^[A-Z]\d+_log$/.test(k)) return;
+    var log = sc[k], lbs = liftLogLbs(log), key = k.slice(0, -4);
+    if (lbs > 0) { total += lbs; rows.push({ name: liftExName(sid, key, log), detail: liftDetail(log), lbs: lbs }); }
+  });
+  rows.sort(function (a, b) { return b.lbs - a.lbs; });
+  return { total: total, rows: rows };
+}
+function liftWeek(offset) {
+  var days = getWeekDays(offset), set = {}, sc = portalDb().slotChecks || {}, sess = {}, best = {}, total = 0, done = 0;
+  days.forEach(function (d) { set[d.key] = 1; });
+  Object.keys(sc).forEach(function (sid) {
+    var c = sc[sid]; if (!c || typeof c !== 'object') return;
+    if (c._sessionDone === true && c._doneAt && set[liftDayKey(c._doneAt)]) done++;
+    Object.keys(c).forEach(function (k) {
+      if (!/^[A-Z]\d+_log$/.test(k)) return;
+      var log = c[k]; if (!log || !log.ts || !set[liftDayKey(log.ts)]) return;
+      var lbs = liftLogLbs(log); if (!(lbs > 0)) return;
+      total += lbs;
+      var s = sess[sid] = sess[sid] || { sid: sid, lbs: 0, ts: 0 };
+      s.lbs += lbs; s.ts = Math.max(s.ts, c._doneAt && set[liftDayKey(c._doneAt)] ? c._doneAt : log.ts);
+      var name = liftExName(sid, k.slice(0, -4), log).toLowerCase(), w = liftTopW(log);
+      if (w > 0 && (!best[name] || w > best[name].w)) best[name] = { w: w, name: liftExName(sid, k.slice(0, -4), log) };
+    });
+  });
+  var list = Object.keys(sess).map(function (k) { return sess[k]; }).sort(function (a, b) { return a.ts - b.ts; });
+  return { total: total, sessions: list, done: done, best: best, days: days };
+}
+function liftCss() {
+  if (document.getElementById('liftCss')) return;
+  var st = document.createElement('style'); st.id = 'liftCss';
+  st.textContent = '#liftOverlay{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.86);overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 18px) 14px calc(env(safe-area-inset-bottom,0px) + 18px)}'
+    + '.lift-card{max-width:400px;margin:0 auto;background:var(--black2);border:1px solid var(--border2);border-radius:16px;overflow:hidden}'
+    + '.lift-top{padding:18px 18px 4px}.lift-lbl{font-family:Barlow Condensed,sans-serif;font-weight:700;letter-spacing:.16em;font-size:12px;color:var(--gold);text-transform:uppercase}'
+    + '.lift-sub{font-size:13px;color:var(--dim2);margin-top:3px}.lift-big{font-family:Bebas Neue,sans-serif;font-size:64px;line-height:.95;margin-top:14px;color:var(--white)}'
+    + '.lift-big small{font-size:26px;color:var(--dim2);margin-left:6px}.lift-obj{font-family:Barlow Condensed,sans-serif;font-weight:600;font-size:20px;color:var(--gold2);margin-top:4px}'
+    + '.lift-objn{font-size:12px;color:var(--dim);margin-top:2px}.lift-rows{margin:16px 18px 0;border-top:1px solid var(--border)}'
+    + '.lift-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:14px;color:var(--white)}'
+    + '.lift-row em{font-style:normal;color:var(--dim);font-size:12px;margin-left:6px}.lift-row b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}'
+    + '.lift-note{font-size:11.5px;color:var(--dim);padding:8px 18px 0}.lift-q{margin:16px 18px 0;padding:12px 14px;border-left:2px solid var(--gold);background:var(--golddim);font-size:14px;font-style:italic;color:var(--white);border-radius:0 8px 8px 0}'
+    + '.lift-wk{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 18px 0;padding:12px 14px;background:var(--black3);border-radius:10px;font-size:13px;color:var(--white)}'
+    + '.lift-wk b{font-family:Bebas Neue,sans-serif;font-size:22px;font-weight:400}.lift-up{color:var(--green);font-weight:600;font-size:13px;text-align:right}.lift-even{color:var(--dim2);font-size:13px;text-align:right}'
+    + '.lift-foot{margin-top:18px;padding:11px 0;text-align:center;font-family:Bebas Neue,sans-serif;letter-spacing:.12em;font-size:15px;color:rgba(201,162,39,.8);border-top:1px solid var(--border);background:var(--black3)}'
+    + '.lift-btns{display:flex;gap:10px;max-width:400px;margin:14px auto 0}.lift-btns button{flex:1;padding:13px 0;border-radius:10px;font-family:Barlow Condensed,sans-serif;font-weight:700;letter-spacing:.1em;font-size:14px;text-transform:uppercase;cursor:pointer}'
+    + '.lift-btns .p{background:var(--gold);color:#111;border:none}.lift-btns .s{background:none;border:1px solid var(--border2);color:var(--dim2)}'
+    + '.lift-bars{display:flex;gap:14px;align-items:flex-end;height:110px;margin:18px 18px 0;padding-bottom:4px;border-bottom:1px solid var(--border2)}'
+    + '.lift-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.lift-bar i{display:block;width:100%;background:var(--gold);border-radius:4px 4px 0 0}'
+    + '.lift-bar i.l{background:rgba(242,240,232,.18)}.lift-bar span{font-size:11px;color:var(--dim2);margin-bottom:5px}'
+    + '.lift-blbl{display:flex;gap:14px;margin:6px 18px 0}.lift-blbl div{flex:1;text-align:center;font-size:11px;color:var(--dim);font-family:Barlow Condensed,sans-serif;letter-spacing:.08em}'
+    + '.lift-h4{font-family:Barlow Condensed,sans-serif;font-weight:700;letter-spacing:.14em;font-size:11px;color:var(--dim);text-transform:uppercase;margin:14px 18px 0}'
+    + '#liftWeekLine{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;padding:12px 14px;border:1px solid var(--border2);border-radius:12px;background:var(--black2);cursor:pointer}'
+    + '#liftWeekLine .t{font-family:Barlow Condensed,sans-serif;font-weight:700;letter-spacing:.14em;font-size:11px;color:var(--gold);text-transform:uppercase}'
+    + '#liftWeekLine .n{font-family:Bebas Neue,sans-serif;font-size:22px;color:var(--white);line-height:1.1}#liftWeekLine .c{color:var(--dim2);font-size:20px}';
+  document.head.appendChild(st);
+}
+function liftObjHtml(total) { var o = liftObject(total); return o ? '<div class="lift-obj">' + liftEsc(o.line) + '</div><div class="lift-objn">' + liftEsc(o.note) + '</div>' : ''; }
+function liftShow(html, model) {
+  liftCss(); liftClose();
+  var ov = document.createElement('div'); ov.id = 'liftOverlay';
+  ov.innerHTML = html + '<div class="lift-btns"><button class="s" onclick="liftClose()">Done</button><button class="p" onclick="liftSaveCard()">Save Card</button></div>';
+  ov.addEventListener('click', function (e) { if (e.target === ov) liftClose(); });
+  ov._model = model; document.body.appendChild(ov);
+}
+function liftClose() { var o = document.getElementById('liftOverlay'); if (o) o.remove(); }
+function showLiftSession(sid) {
+  var s = liftSession(sid); if (!(s.total > 0)) return false;
+  var wk = liftWeek(0), rows = s.rows.slice(0, 3);
+  var html = '<div class="lift-card"><div class="lift-top"><div class="lift-lbl">Today\'s Deposit</div><div class="lift-sub">' + liftEsc(liftSessLabel(sid)) + '</div>'
+    + '<div class="lift-big">' + liftFmt(s.total) + '<small>LB</small></div>' + liftObjHtml(s.total) + '</div>'
+    + '<div class="lift-rows">' + rows.map(function (r) { return '<div class="lift-row"><span>' + liftEsc(r.name) + '<em>' + liftEsc(r.detail) + '</em></span><b>' + liftFmt(r.lbs) + '</b></div>'; }).join('') + '</div>'
+    + '<div class="lift-note">Push-ups, planks and other bodyweight work aren\'t counted in the total.</div>'
+    + '<div class="lift-q">“' + LIFT_Q_SESSION + '”</div>'
+    + (wk.total > 0 ? '<div class="lift-wk"><span>This week so far<br><b>' + liftFmt(wk.total) + ' LB</b></span><span class="lift-up">' + wk.done + ' session' + (wk.done === 1 ? '' : 's') + ' done</span></div>' : '')
+    + '<div class="lift-foot">BUILT FOR THE MOMENT™</div></div>';
+  liftShow(html, { label: 'TODAY\'S DEPOSIT', sub: liftSessLabel(sid), total: s.total, rows: rows.map(function (r) { return [r.name, liftFmt(r.lbs)]; }), quote: LIFT_Q_SESSION });
+  return true;
+}
+function liftWeekModel(offset) {
+  var w = liftWeek(offset); if (!(w.total > 0)) return null;
+  var p = liftWeek(offset - 1), gains = [];
+  Object.keys(w.best).forEach(function (n) { if (p.best[n] && w.best[n].w > p.best[n].w) gains.push({ name: w.best[n].name, a: p.best[n].w, b: w.best[n].w }); });
+  gains.sort(function (a, b) { return (b.b - b.a) - (a.b - a.a); });
+  var f = function (k) { var d = new Date(k + 'T12:00:00'); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+  return { w: w, p: p, gains: gains.slice(0, 3), range: f(w.days[0].key) + ' – ' + f(w.days[6].key), last: offset < 0 };
+}
+function showLiftWeek(offset) {
+  var m = liftWeekModel(offset || 0); if (!m) return false;
+  var w = m.w, p = m.p, max = Math.max(w.total, p.total) || 1, n = w.sessions.length;
+  var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var vs = !(p.total > 0) ? '' : w.total > p.total ? '<span class="lift-up">+' + liftFmt(w.total - p.total) + ' lb · you beat it</span>'
+    : '<span class="lift-even">' + liftFmt(p.total - w.total) + ' lb to beat it</span>';
+  var html = '<div class="lift-card"><div class="lift-top"><div class="lift-lbl">' + (m.last ? 'Last Week\'s Deposits' : 'This Week\'s Deposits') + '</div>'
+    + '<div class="lift-sub">' + liftEsc(m.range) + ' · ' + n + ' session' + (n === 1 ? '' : 's') + '</div>'
+    + '<div class="lift-big">' + liftFmt(w.total) + '<small>LB</small></div>' + liftObjHtml(w.total) + '</div>'
+    + (p.total > 0 ? '<div class="lift-bars"><div class="lift-bar"><span>' + liftFmt(p.total) + '</span><i class="l" style="height:' + Math.max(3, Math.round(p.total / max * 88)) + '%"></i></div>'
+      + '<div class="lift-bar"><span>' + liftFmt(w.total) + '</span><i style="height:' + Math.max(3, Math.round(w.total / max * 88)) + '%"></i></div></div>'
+      + '<div class="lift-blbl"><div>WEEK BEFORE</div><div>' + (m.last ? 'LAST WEEK' : 'THIS WEEK') + '</div></div>' : '')
+    + '<div class="lift-rows" style="margin-top:12px">' + w.sessions.map(function (s) { return '<div class="lift-row"><span>' + DOW[new Date(s.ts).getDay()] + '<em>' + liftEsc(liftSessLabel(s.sid)) + '</em></span><b>' + liftFmt(s.lbs) + '</b></div>'; }).join('') + '</div>'
+    + (vs ? '<div class="lift-wk"><span>vs the week before</span>' + vs + '</div>' : '')
+    + (m.gains.length ? '<div class="lift-h4">Heavier than the week before</div><div class="lift-rows" style="margin-top:4px;border-top:0">' + m.gains.map(function (g) { return '<div class="lift-row"><span>' + liftEsc(g.name) + '</span><b>' + g.a + ' → ' + g.b + ' lb</b></div>'; }).join('') + '</div>' : '')
+    + '<div class="lift-q">“' + LIFT_Q_WEEK + '”</div><div class="lift-foot">BUILT FOR THE MOMENT™</div></div>';
+  liftShow(html, { label: m.last ? 'LAST WEEK\'S DEPOSITS' : 'THIS WEEK\'S DEPOSITS', sub: m.range + ' · ' + n + ' session' + (n === 1 ? '' : 's'), total: w.total,
+    rows: w.sessions.map(function (s) { return [DOW[new Date(s.ts).getDay()] + '  ' + liftSessLabel(s.sid), liftFmt(s.lbs)]; }), quote: LIFT_Q_WEEK });
+  try { var seen = JSON.parse(localStorage.getItem(LIFT_SEEN_KEY) || '{}') || {}; seen[weekKey(offset || 0)] = Date.now(); localStorage.setItem(LIFT_SEEN_KEY, JSON.stringify(seen)); } catch (e) {}
+  return true;
+}
+async function liftDrawCard(m) {
+  try { await Promise.all(['72px "Bebas Neue"', '500 40px Barlow', '600 40px Barlow', 'italic 40px Barlow'].map(function (f) { return document.fonts.load(f); })); } catch (e) {}
+  var W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
+  var x = c.getContext('2d'), gold = '#C9A227', gold2 = '#E8C97A', white = '#F5F2E8', dim = '#A8A496';
+  var g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#15140f'); g.addColorStop(1, '#070706');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.strokeStyle = 'rgba(201,162,39,.55)'; x.lineWidth = 5; x.strokeRect(30, 30, W - 60, H - 60);
+  x.textAlign = 'left'; var L = 96;
+  x.fillStyle = gold; x.font = '600 34px Barlow'; x.fillText(m.label, L, 150);
+  x.fillStyle = dim; x.font = '500 34px Barlow'; x.fillText(m.sub, L, 200);
+  x.fillStyle = white; x.font = '220px "Bebas Neue"'; var big = liftFmt(m.total); x.fillText(big, L, 420);
+  var bw = x.measureText(big).width; x.fillStyle = dim; x.font = '80px "Bebas Neue"'; x.fillText('LB', L + bw + 20, 420);
+  var o = liftObject(m.total), y = 490;
+  if (o) { x.fillStyle = gold2; x.font = '600 52px Barlow'; x.fillText(o.line, L, y); y += 50; x.fillStyle = dim; x.font = '500 30px Barlow'; x.fillText(o.note, L, y); }
+  y += 50;
+  m.rows.slice(0, 4).forEach(function (r) {
+    x.fillStyle = 'rgba(255,255,255,.10)'; x.fillRect(L, y, W - 2 * L, 2); y += 62;
+    x.textAlign = 'left'; x.fillStyle = white; x.font = '500 38px Barlow';
+    var t = r[0]; while (x.measureText(t).width > W - 2 * L - 220 && t.length > 4) t = t.slice(0, -2);
+    x.fillText(t === r[0] ? t : t + '…', L, y);
+    x.textAlign = 'right'; x.font = '600 38px Barlow'; x.fillText(r[1], W - L, y); y += 30;
+  });
+  x.textAlign = 'center'; x.fillStyle = white; x.font = 'italic 40px Barlow';
+  var qs = cardWrap(x, '“' + m.quote + '”', W - 2 * L - 40); y = Math.max(y + 70, H - 200 - qs.length * 54);
+  qs.forEach(function (l, i) { x.fillText(l, W / 2, y + i * 54); });
+  x.fillStyle = 'rgba(201,162,39,.14)'; x.fillRect(33, H - 140, W - 66, 107);
+  x.fillStyle = 'rgba(201,162,39,.85)'; x.font = '46px "Bebas Neue"'; x.fillText('BUILT FOR THE MOMENT™', W / 2, H - 70);
+  return c;
+}
+async function liftSaveCard() {
+  var o = document.getElementById('liftOverlay'); if (!o || !o._model) return;
+  var c = await liftDrawCard(o._model);
+  c.toBlob(function (b) {
+    var file = typeof File !== 'undefined' ? new File([b], 'my-deposit.png', { type: 'image/png' }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'Built for the Moment' }).catch(function () {});
+    else { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-deposit.png'; document.body.appendChild(a); a.click(); a.remove(); showToast('Saved — or take a screenshot of your card.'); }
+  }, 'image/png');
+}
+// One line at the top of the Program tab: this week's pounds (or last week's,
+// early in a new week). Tap → the week card. On Saturday (this week) and on
+// Sun–Tue (the week just finished), the week card shows itself once (only when the Program tab is
+// on screen and nothing else is covering it).
+function renderLiftWeekLine() {
+  var pc = document.getElementById('programContent'); if (!pc) return;
+  var old = document.getElementById('liftWeekLine'); if (old) old.remove();
+  var cur = liftWeek(0), off = cur.total > 0 ? 0 : -1, w = off === 0 ? cur : liftWeek(-1);
+  if (!(w.total > 0)) return;
+  liftCss();
+  var el = document.createElement('div'); el.id = 'liftWeekLine';
+  el.innerHTML = '<div><div class="t">' + (off === 0 ? 'This week · lifted' : 'Last week · lifted') + '</div><div class="n">' + liftFmt(w.total) + ' LB</div></div><span class="c">›</span>';
+  el.onclick = function () { showLiftWeek(off); };
+  pc.insertBefore(el, pc.firstChild);
+  liftMaybeAuto();
+}
+function liftMaybeAuto() {
+  if (window._liftAutoDone || document.getElementById('liftOverlay') || document.getElementById('challengeCardOverlay')) return;
+  var pc = document.getElementById('programContent'); if (!pc || !pc.offsetParent) return;
+  var seen = {}; try { seen = JSON.parse(localStorage.getItem(LIFT_SEEN_KEY) || '{}') || {}; } catch (e) {}
+  var dow = new Date().getDay(), off = dow === 6 ? 0 : dow <= 2 ? -1 : null;
+  if (off === null) return;
+  if (seen[weekKey(off)]) return;
+  window._liftAutoDone = true;
+  if (!showLiftWeek(off)) { try { seen[weekKey(off)] = Date.now(); localStorage.setItem(LIFT_SEEN_KEY, JSON.stringify(seen)); } catch (e) {} }
+}
+var _liftDone = markSessionDone;
+markSessionDone = function (sid) {
+  var r = _liftDone.apply(this, arguments);
+  try { showLiftSession(sid); renderLiftWeekLine(); } catch (e) {}
+  return r;
+};
+var _liftNudge = renderUnloggedPastSessionNudge;
+renderUnloggedPastSessionNudge = function () { _liftNudge.apply(this, arguments); try { renderLiftWeekLine(); } catch (e) {} };
 </script>
 </body>
 </html>

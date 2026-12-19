@@ -953,7 +953,7 @@ async function fillCloudPhotos(root) {
 // v=72: meter tag. Every Worker call from the Coach OS carries its version and a
 // device id (?mv=c72&md=…), so the Worker's request log shows which pushes came
 // from the automatic update (stamped) vs Update Portal, and from which device.
-var MRS_COACH_V = 'v=108';
+var MRS_COACH_V = 'v=109';
 function coachDeviceId() {
   try {
     var d = localStorage.getItem('mrs_coach_device_v1');
@@ -6285,7 +6285,7 @@ async function createShareLink(profileJson) {
   if (!res.ok) throw new Error('share link failed: ' + res.status);
   const data = await res.json();
   if (!data || !data.id) throw new Error('no id returned');
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=108';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + data.id + '&v=109';
 }
 
 // Shared builder for the portal profile blob — used by BOTH the ?p= share
@@ -6697,7 +6697,7 @@ function exportClientFile(clientId) {
       sessionNotes: c.sessionNotes||[], weeklyData: c.weeklyData||[],
       pssScores: c.pssScores||[], status: c.status||'active',
     },
-    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=108',
+    portalUrl: 'https://mrs-system.github.io/mrs-coach-os/portal.html?client=' + c.id + '&v=109',
   };
   const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -8780,7 +8780,7 @@ function challengeBlockStatus(b) {
   return { key:'live', label:'Day ' + d + ' of ' + CHALLENGE_DAYS, color:'var(--green-br)' };
 }
 function challengePortalUrl(blobId) {
-  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=108';
+  return 'https://mrs-system.github.io/mrs-coach-os/portal.html?p=' + blobId + '&v=109';
 }
 
 // Portal profile for a challenge participant: the standard profile plus the
@@ -9857,6 +9857,116 @@ function assignTemplate(tplId) {
   toast('"' + t.title + '" assigned to ' + c.name + ' ✓');
   renderProfile(c.id);
 }
+
+// LIFT-CORE-START (v=109) — identical copy in both apps; e2e-lift checks they match.
+// Pounds moved = weight x reps x sets, from the sets the client already logs.
+// Per-hand dumbbells count double; bodyweight work counts 0; kg is converted;
+// ranges ("8-10") take the low end; lists ("10,10,8" or "60/65/70") are summed
+// set by set. Anything implausible counts 0 rather than inflating the proof.
+var LIFT_OBJECTS = [
+  { lb: 13000, one: 'a full-grown elephant', many: 'full-grown elephants', note: 'An adult African elephant weighs about 13,000 lb.' },
+  { lb: 5000, one: 'a pickup truck', many: 'pickup trucks', note: 'A full-size pickup weighs about 5,000 lb.' },
+  { lb: 3000, one: 'a small car', many: 'small cars', note: 'A small car weighs about 3,000 lb.' },
+  { lb: 1100, one: 'a horse', many: 'horses', note: 'A horse weighs about 1,100 lb.' },
+  { lb: 1000, one: 'a grand piano', many: 'grand pianos', note: 'A concert grand piano weighs about 1,000 lb.' },
+  { lb: 500, one: 'a motorcycle', many: 'motorcycles', note: 'A big touring motorcycle weighs about 500 lb.' },
+  { lb: 400, one: 'a silverback gorilla', many: 'silverback gorillas', note: 'A silverback gorilla weighs about 400 lb.' }
+];
+var LIFT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+function liftNums(v) { return (String(v == null ? '' : v).match(/\d+(?:\.\d+)?/g) || []).map(parseFloat); }
+function liftLogLbs(log) {
+  if (!log || typeof log !== 'object') return 0;
+  var k = /^kg/i.test(String(log.unit || '')) ? 2.20462 : 1, tot = 0, note = String(log.note || '');
+  if (note.indexOf('Coached in person: ') === 0) {
+    note.slice(19).split(',').forEach(function (p) {
+      var m = p.trim().match(/^(2×)?(\d+(?:\.\d+)?)×(\d+)/);
+      if (m) { var w = parseFloat(m[2]), r = parseInt(m[3], 10); if (w <= 1500 && r <= 100) tot += (m[1] ? 2 : 1) * w * r; }
+    });
+    tot *= k;
+  } else {
+    if (String(log.mode || '') === 'Bodyweight') return 0;
+    var side = log.perSide ? 2 : 1, ws = liftNums(log.weight), rs = liftNums(log.reps);
+    if (/\d\s*[-–]\s*\d/.test(String(log.reps || ''))) rs = rs.slice(0, 1);
+    var sets = liftNums(log.sets)[0] || 1;
+    if (!ws.length || !rs.length || sets > 20) return 0;
+    if (ws.some(function (w) { return w > 1500; }) || rs.some(function (r) { return r > 100; })) return 0;
+    if (ws.length > 1 && rs.length === ws.length) ws.forEach(function (w, i) { tot += w * rs[i]; });
+    else if (rs.length > 1) tot = ws[0] * rs.reduce(function (a, b) { return a + b; }, 0);
+    else if (ws.length > 1) tot = ws.reduce(function (a, b) { return a + b; }, 0) * rs[0];
+    else tot = ws[0] * rs[0] * sets;
+    tot *= side * k;
+  }
+  return tot > 0 && tot < 100000 ? Math.round(tot) : 0;
+}
+function liftObject(total) {
+  for (var i = 0; i < LIFT_OBJECTS.length; i++) {
+    var o = LIFT_OBJECTS[i];
+    if (total >= o.lb) {
+      var n = Math.floor(total / o.lb);
+      return { line: 'More than ' + (n > 1 ? (LIFT_WORDS[n] || n) + ' ' + o.many : o.one) + '.', note: o.note };
+    }
+  }
+  return null;
+}
+function liftFmt(n) { return Math.round(n || 0).toLocaleString('en-US'); }
+// LIFT-CORE-END
+
+// ── Lift totals on the Dashboard (v=109, Justin Dec 18) ──
+// Pounds each client moved per week, from the slot logs already in their
+// weekly data (their own sends + Coach In Person). Display only.
+// DRIFT (Justin: "you tell me", Dec 18): judged on finished weeks only, so a
+// Tuesday never looks like a collapse —
+//   • last finished week under half of the 3 weeks before it (those averaging ≥ 1,000 lb), or
+//   • no lifts logged for 7+ days after lifting in the last 4 weeks.
+function liftCoachWeeks(c) {
+  var out = [], byKey = {};
+  (c.weeklyData || []).forEach(function (w) { if (w && w.weekKey) byKey[w.weekKey] = w; });
+  var lastTs = 0;
+  for (var i = 4; i >= 0; i--) {
+    var k = ipWeekKey(Date.now() - i * 7 * 864e5), w = byKey[k], tot = 0;
+    Object.keys((w && w.slotLogs) || {}).forEach(function (sid) {
+      var s = w.slotLogs[sid] || {};
+      Object.keys(s).forEach(function (key) {
+        if (key.charAt(0) === '_') return;
+        var lbs = liftLogLbs(s[key]); if (lbs > 0) { tot += lbs; lastTs = Math.max(lastTs, s[key].ts || 0); }
+      });
+    });
+    out.push(tot);
+  }
+  return { weeks: out, lastTs: lastTs };   // weeks[4] = this week so far, weeks[3] = last finished week
+}
+function liftCoachRow(c) {
+  var r = liftCoachWeeks(c), w = r.weeks;
+  if (!w.some(function (v) { return v > 0; })) return null;
+  var prev3 = (w[0] + w[1] + w[2]) / 3, days = r.lastTs ? Math.floor((Date.now() - r.lastTs) / 864e5) : null;
+  var drop = prev3 >= 1000 && w[3] < prev3 / 2, quiet = days != null && days >= 7;
+  return { c: c, w: w, drift: drop || quiet, quiet: quiet, days: days, pct: w[2] > 0 ? Math.round((w[3] - w[2]) / w[2] * 100) : null };
+}
+function renderLiftDash() {
+  var old = document.getElementById('dashLift'); if (old) old.remove();
+  var rows = (db().clients || []).filter(function (c) { return c.status !== 'inactive'; }).map(liftCoachRow).filter(Boolean);
+  if (!rows.length) return;
+  rows.sort(function (a, b) { return (b.drift - a.drift) || (b.w[3] - a.w[3]); });
+  var html = '<div id="dashLift" style="background:var(--black-3);border:1px solid var(--border);border-radius:14px;padding:1rem 1.25rem;margin-bottom:1.25rem">'
+    + '<div style="font-family:Barlow Condensed,sans-serif;font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:2px">Lift Totals · Last 4 Weeks</div>'
+    + '<div style="font-size:11px;color:var(--dim);margin-bottom:.5rem">Pounds moved per finished week, newest on the right; faint bar = this week so far</div>'
+    + rows.map(function (r) {
+      var max = Math.max.apply(null, r.w) || 1;
+      var spark = r.w.slice(1).map(function (v, i) { return '<i style="display:block;width:7px;height:' + Math.max(2, Math.round(v / max * 26)) + 'px;border-radius:2px 2px 0 0;background:' + (i === 3 ? 'rgba(242,240,232,.25)' : v > 0 ? 'var(--gold)' : 'rgba(242,240,232,.12)') + '"></i>'; }).join('');
+      var line = r.quiet ? '<span style="color:#f59e0b;font-weight:600">No lifts logged · ' + r.days + ' days</span>'
+        : liftFmt(r.w[3]) + ' lb last week' + (r.pct == null ? '' : ' <span style="color:' + (r.drift ? '#f59e0b' : r.pct >= 0 ? 'var(--green-br)' : 'var(--dim2)') + ';font-weight:600">' + (r.pct >= 0 ? '▲ ' : '▼ ') + Math.abs(r.pct) + '%</span>');
+      return '<div onclick="nav(\'profile\',\'' + esc(r.c.id) + '\')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border);cursor:pointer">'
+        + '<div style="min-width:0"><div style="font-weight:600;font-size:14px">' + esc(r.c.name || 'Client')
+        + (r.drift ? ' <span style="font-size:10px;padding:1px 7px;border-radius:20px;border:1px solid rgba(245,158,11,.5);color:#f59e0b;font-family:Barlow Condensed,sans-serif;letter-spacing:.08em;margin-left:4px">DRIFT</span>' : '') + '</div>'
+        + '<div style="font-size:12px;color:var(--dim2);margin-top:2px">' + line + (r.w[4] > 0 ? ' · ' + liftFmt(r.w[4]) + ' so far this week' : '') + '</div></div>'
+        + '<div style="display:flex;gap:3px;align-items:flex-end;height:26px;flex:none">' + spark + '</div></div>';
+    }).join('')
+    + '<div style="font-size:11px;color:var(--dim);margin-top:8px">DRIFT = last week under half of their usual, or no lifts logged for 7+ days.</div></div>';
+  var anchor = document.getElementById('dashPipeline') || document.getElementById('statsGrid');
+  if (anchor) anchor.insertAdjacentHTML('afterend', html);
+}
+var _liftDash = renderDashboard;
+renderDashboard = function () { var r = _liftDash.apply(this, arguments); try { renderLiftDash(); } catch (e) {} return r; };
 </script>
 </body>
 </html>
